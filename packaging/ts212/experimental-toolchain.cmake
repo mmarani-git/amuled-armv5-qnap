@@ -1,0 +1,15 @@
+# Experimental WSL/Podman paths. This file is not a validated production SDK.
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR arm)
+set(CMAKE_SYSROOT /sdk)
+set(CMAKE_C_COMPILER arm-linux-gnueabi-gcc)
+set(CMAKE_CXX_COMPILER arm-linux-gnueabi-g++)
+
+set(_target_flags "-B/sdk/usr/lib/ -B/sdk/lib/ -B/nasgcc/ -march=armv5te -mfloat-abi=soft")
+set(_c_headers "-nostdinc -isystem /usr/lib/gcc-cross/arm-linux-gnueabi/14/include -isystem /sdk/usr/include")
+set(_cxx_headers "-nostdinc -isystem /runtime/include/c++/14.2.0 -isystem /runtime/include/c++/14.2.0/arm-linux-gnueabi -isystem /usr/lib/gcc-cross/arm-linux-gnueabi/14/include -isystem /sdk/usr/include")
+set(CMAKE_C_FLAGS_INIT "${_target_flags} -fgnu89-inline ${_c_headers}")
+set(CMAKE_CXX_FLAGS_INIT "${_target_flags} -fno-gnu-unique ${_cxx_headers} -isystem /crypto/include")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-no-pie -L/runtime/lib -L/atomic -L/zbuild -Wl,-rpath-link,/sdk/lib -Wl,-rpath-link,/nasgcc -Wl,-rpath-link,/runtime/lib")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_LIBRARY_PATH /target/wx/lib /zbuild /atomic /sdk/usr/lib /sdk/lib /nasgcc)

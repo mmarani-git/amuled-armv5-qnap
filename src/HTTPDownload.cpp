@@ -23,6 +23,8 @@
 // Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301, USA
 //
 
+#include <cstdlib>
+
 #include <wx/filename.h>
 #include <wx/webrequest.h>
 
@@ -292,9 +294,11 @@ bool CanBindHttpToInterface()
 // connect phase gives up after 30 s instead of the full OS resolver timeout, and
 // CURLOPT_SOCKOPTFUNCTION to bind egress when an interface is configured. Only call this when curl
 // actually backs the request (see GetSharedWebSession).
-static void CustomizeCurlRequest(wxWebRequest &request)
+static bool CustomizeCurlRequest(wxWebRequest &request)
 {
 #if defined(AMULE_HAVE_LIBCURL) && defined(AMULE_HTTP_CURL_BIND)
+	const char *caBundle = std::getenv("AMULE_CURL_CA_BUNDLE");
+	const char *caPath = std::getenv("AMULE_CURL_CA_PATH");
 	if (CURL *curl = static_cast<CURL *>(request.GetNativeHandle())) {
 		curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 30000L);
@@ -317,10 +321,30 @@ static void CustomizeCurlRequest(wxWebRequest &request)
 		curl_easy_setopt(curl, CURLOPT_PROTOCOLS, (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS));
 		curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS));
 #endif
+		if (caBundle && *caBundle) {
+			const CURLcode result = curl_easy_setopt(curl, CURLOPT_CAINFO, caBundle);
+			if (result != CURLE_OK) {
+				AddLogLineC(CFormat(wxT("Could not configure the TLS CA bundle (libcurl error %d).")) %
+					    static_cast<int>(result));
+				return false;
+			}
+		}
+		if (caPath && *caPath) {
+			const CURLcode result = curl_easy_setopt(curl, CURLOPT_CAPATH, caPath);
+			if (result != CURLE_OK) {
+				AddLogLineC(CFormat(wxT("Could not configure the TLS CA directory (libcurl error %d).")) %
+					    static_cast<int>(result));
+				return false;
+			}
+		}
+	} else if ((caBundle && *caBundle) || (caPath && *caPath)) {
+		AddLogLineC(wxT("Could not configure the TLS CA store: libcurl handle unavailable."));
+		return false;
 	}
 #else
 	(void)request;
 #endif
+	return true;
 }
 
 // Single entry point for all aMule HTTP: curl-backed session, proxy and interface bind, so every
@@ -337,8 +361,8 @@ wxWebRequest CreateSharedWebRequest(wxEvtHandler *handler, const wxString &url)
 	// setting it per request asserts on WinHTTP once a request has been made.
 	wxWebSession &session = GetSharedWebSession(isCurlBackend);
 	wxWebRequest request = session.CreateRequest(handler, url);
-	if (request.IsOk() && isCurlBackend) {
-		CustomizeCurlRequest(request);
+	if (request.IsOk() && isCurlBackend && !CustomizeCurlRequest(request)) {
+		return wxWebRequest();
 	}
 	return request;
 }

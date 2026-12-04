@@ -1,0 +1,6 @@
+# Host-side ARM user-mode emulator; this image is not installed on the NAS.
+FROM localhost/amuled-ts212-buildhost:latest
+
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends qemu-user && \
+    dpkg-query -W -f='${Package} ${Version}\n' | sort > /installed-packages.txt && \
+    rm -rf /var/lib/apt/lists/*

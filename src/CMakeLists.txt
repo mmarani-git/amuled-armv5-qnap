@@ -326,7 +326,33 @@ if (BUILD_DAEMON)
 		PRIVATE mulecommon
 		PRIVATE mulesocket
 		PRIVATE wxWidgets::NET
+		PRIVATE ZLIB::ZLIB
 	)
+	if (UNIX AND NOT APPLE)
+		# Before glibc 2.17 clock_gettime lives in librt rather than libc.
+		# wx's configuration can leave try_compile in static-library mode;
+		# these checks must actually link, or a declaration alone looks usable.
+		function (amule_check_clock_library out_var)
+			set (CMAKE_TRY_COMPILE_TARGET_TYPE EXECUTABLE)
+			set (CMAKE_REQUIRED_LIBRARIES "")
+			unset (AMULE_CLOCK_GETTIME_IN_LIBC CACHE)
+			include (CheckSymbolExists)
+			check_symbol_exists (clock_gettime "time.h" AMULE_CLOCK_GETTIME_IN_LIBC)
+			if (AMULE_CLOCK_GETTIME_IN_LIBC)
+				set (${out_var} "" PARENT_SCOPE)
+				return()
+			endif()
+			unset (AMULE_CLOCK_GETTIME_IN_RT CACHE)
+			include (CheckLibraryExists)
+			check_library_exists (rt clock_gettime "" AMULE_CLOCK_GETTIME_IN_RT)
+			if (NOT AMULE_CLOCK_GETTIME_IN_RT)
+				message (FATAL_ERROR "amuled requires clock_gettime in libc or librt")
+			endif()
+			set (${out_var} rt PARENT_SCOPE)
+		endfunction()
+		amule_check_clock_library (AMULE_CLOCK_LIBRARY)
+		target_link_libraries (amuled PRIVATE ${AMULE_CLOCK_LIBRARY})
+	endif()
 
 	if (GLIB_FOUND)
 		# amule.cpp's CamuleApp::OnInit calls g_set_prgname; daemon

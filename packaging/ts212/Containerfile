@@ -1,0 +1,13 @@
+# WSL build host only. The Debian ARM cross compiler's libc is NOT the NAS libc.
+# Bookworm's wxWidgets disables wxWebRequest; Trixie's package enables it.
+FROM docker.io/library/debian@sha256:7378260c0a098d27ac206225db5e7d92b8c7c84ea7afccc86eeb513756bbd392
+
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    build-essential cmake ninja-build git python3 pkg-config file binutils \
+    gcc-arm-linux-gnueabi g++-arm-linux-gnueabi \
+    libwxgtk3.2-dev libglib2.0-dev libboost-dev libcrypto++-dev libcurl4-openssl-dev zlib1g-dev \
+    ca-certificates && \
+    dpkg-query -W -f='${Package} ${Version}\n' | sort > /installed-packages.txt && \
+    rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build

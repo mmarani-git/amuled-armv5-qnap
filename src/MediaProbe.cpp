@@ -359,7 +359,14 @@ int RunBoundedHelper(const wxString &exe,
 		wxRemoveFile(tmpPath);
 		return kSpawnFailed;
 	}
+#ifdef O_CLOEXEC
 	const int inputFd = open(input.GetRaw().fn_str(), O_RDONLY | O_CLOEXEC | O_NONBLOCK);
+#else
+	// Do not open without atomic close-on-exec: another thread could spawn a
+	// process before a separate fcntl(), leaking the descriptor to that child.
+	const int inputFd = -1;
+	errno = ENOTSUP;
+#endif
 	struct stat inputStat;
 	if (inputFd < 0 || fstat(inputFd, &inputStat) != 0 || !S_ISREG(inputStat.st_mode)) {
 		failureReason = CFormat(wxT("cannot open a regular input file (errno %d)")) % errno;

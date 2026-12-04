@@ -43,8 +43,15 @@ private:
 		if (count == 0) {
 			return;
 		}
+		// Older glibc can provide lround while libstdc++ omits the std:: C99
+		// math group because some long-double functions are unavailable.
+#if defined(__GLIBCXX__) && !defined(_GLIBCXX_USE_C99_MATH_FUNCS)
+		using ::lround;
+#else
+		using std::lround;
+#endif
 		size_t step = std::max<size_t>(
-			1, static_cast<size_t>(std::lround(static_cast<double>(count) * 0.6180339887)));
+			1, static_cast<size_t>(lround(static_cast<double>(count) * 0.6180339887)));
 		while (std::gcd(step, count) != 1) {
 			++step;
 		}

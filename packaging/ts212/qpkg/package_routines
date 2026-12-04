@@ -1,0 +1,23 @@
+pkg_init() {
+	[ "$SYS_QPKG_INSTALL_PATH" = /mnt/HDA_ROOT/.qpkg ] ||
+		err_log "aMuleTS212 requires the protected system package directory."
+	[ ! -e "$SYS_QPKG_DIR" ] && [ ! -L "$SYS_QPKG_DIR" ] ||
+		err_log "aMuleTS212 upgrades are not supported; existing installation was not changed."
+	[ "$(/sbin/getcfg aMuleTS212 Install_Path -f /etc/config/qpkg.conf -d '')" = "" ] ||
+		err_log "aMuleTS212 is already registered; remove it before reinstalling."
+	[ ! -e /etc/init.d/amuled-ts212.sh ] && [ ! -L /etc/init.d/amuled-ts212.sh ] ||
+		err_log "The service name is already in use; refusing to replace it."
+}
+
+pkg_install() {
+	/usr/local/bin/python "$SYS_QPKG_DIR/setup-state.py" "${SYS_PUBLIC_PATH:-}" ||
+		err_log "State setup failed; existing data was not removed. See the installation log."
+}
+
+pkg_post_install() {
+	[ "$(/sbin/getcfg aMuleTS212 Install_Path -f /etc/config/qpkg.conf -d '')" = "$SYS_QPKG_DIR" ] &&
+	[ "$(/sbin/getcfg aMuleTS212 Shell -f /etc/config/qpkg.conf -d '')" = "$SYS_QPKG_DIR/amuled-ts212.sh" ] &&
+	[ "$(/usr/bin/readlink /etc/rcS.d/QS150aMuleTS212)" = "/etc/init.d/amuled-ts212.sh" ] &&
+	[ "$(/usr/bin/readlink /etc/init.d/amuled-ts212.sh)" = "$SYS_QPKG_DIR/amuled-ts212.sh" ] ||
+		err_log "App Center registration or boot service link is incomplete."
+}

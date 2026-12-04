@@ -1,172 +1,104 @@
-# aMule
+# aMule for ARM V5
+This is a porting of amule for the ARM V5 architecture.
+I did it to let amule run on my old QNap TS-212 NAS.
+It does not provide a GUI. You have to use amuleGUI for this.
 
-![aMule](https://raw.githubusercontent.com/amule-org/amule/master/src/icons/amule.svg)
+This repo was forked from [amule](https://github.com/amule-project/amule) at commit f8b9e90b782110fcdfc7310c3ff317e5481ec0c0 (after v3.2.0 but before v3.3.0)
 
-aMule is an eMule-like client for the eDonkey and Kademlia networks.
+The 0.2.0 installer supports a fresh
+installation or reinstall after removal; in-place upgrades are not supported.
 
-[Forum] | [Documentation] | [FAQ]
+## Build from source
 
-[Forum]:         https://github.com/amule-org/amule/discussions "aMule Forum"
-[Documentation]: https://amule-org.github.io/docs "aMule Documentation"
-[FAQ]:           https://amule-org.github.io/docs/manual/faq "FAQ on aMule"
-
-## Important Notice
-
-The work in aMule will continue in the new [aMule-org repo](https://github.com/amule-org/amule). The reason we had to create a new organization is that Gonosztopi, who is the single owner of [aMule Project](https://github.com/amule-project), has been unreachable. As a result, in the **aMule-project** organization we became unable to update the infrastructure to the project's needs.
-
-## Overview
-
-aMule is a multi-platform client for the eD2k / Kad file-sharing network,
-originally a fork of the Windows client eMule (via xMule and lMule).
-aMule started in August 2003.
-
-Supported platforms today: Linux, FreeBSD, OpenBSD, NetBSD, macOS, and
-Windows (MSYS2 / mingw-w64), on both x86_64 and ARM64.
-
-aMule aims to stay close to eMule in look-and-feel so users moving between
-the two have minimal friction. New eMule protocol-level features are
-generally adopted into aMule shortly after.
-
----
-
-| | Distributions | |
-| --- | --- | --- |
-| [![Arch Linux](https://repology.org/badge/version-for-repo/arch/amule.svg)](https://archlinux.org/packages/extra/x86_64/amule/) | [![AUR](https://repology.org/badge/version-for-repo/aur/amule.svg?allow_ignored=1)](https://aur.archlinux.org/packages/amule) | [![Debian 11](https://repology.org/badge/version-for-repo/debian_11/amule.svg)](https://repology.org/project/amule/versions) |
-| [![Debian 12](https://repology.org/badge/version-for-repo/debian_12/amule.svg)](https://repology.org/project/amule/versions) | [![Debian 13](https://repology.org/badge/version-for-repo/debian_13/amule.svg)](https://repology.org/project/amule/versions) | [![Debian 14](https://repology.org/badge/version-for-repo/debian_14/amule.svg)](https://repology.org/project/amule/versions) |
-| [![Debian Unstable](https://repology.org/badge/version-for-repo/debian_unstable/amule.svg)](https://repology.org/project/amule/versions) | [![Fedora 44 package](https://repology.org/badge/version-for-repo/fedora_44/amule.svg)](https://repology.org/project/amule/versions) | [![Fedora Rawhide package](https://repology.org/badge/version-for-repo/fedora_rawhide/amule.svg)](https://repology.org/project/amule/versions) |
-| [![FreeBSD](https://repology.org/badge/version-for-repo/freebsd/amule.svg)](https://www.freshports.org/net-p2p/amule/) | [![Gentoo](https://repology.org/badge/version-for-repo/gentoo/amule.svg)](https://packages.gentoo.org/packages/net-p2p/amule) | [![Kali Linux](https://repology.org/badge/version-for-repo/kali_rolling/amule.svg)](https://pkg.kali.org/pkg/amule) |
-| [![Manjaro](https://repology.org/badge/version-for-repo/manjaro_stable/amule.svg)](https://repology.org/project/amule/versions) | [![NixOS 25.05](https://repology.org/badge/version-for-repo/nix_stable_25_05/amule.svg)](https://search.nixos.org/packages?channel=25.05&query=amule) | [![OpenBSD](https://repology.org/badge/version-for-repo/openbsd/amule.svg)](https://openports.pl/path/net/amule) |
-| [![openSUSE Tumbleweed (Packman)](https://repology.org/badge/version-for-repo/packman_opensuse_tumbleweed/amule.svg)](http://packman.links2linux.org/package/aMule) | [![Slackware](https://repology.org/badge/version-for-repo/slackbuilds/amule.svg)](https://slackbuilds.org/result/?search=amule) | [![Solus](https://repology.org/badge/version-for-repo/solus/amule.svg)](https://repology.org/project/amule/versions) |
-| [![Ubuntu 22.04 LTS](https://repology.org/badge/version-for-repo/ubuntu_22_04/amule.svg)](https://repology.org/project/amule/versions) | [![Ubuntu 24.04 LTS](https://repology.org/badge/version-for-repo/ubuntu_24_04/amule.svg)](https://packages.ubuntu.com/noble/amule) | [![Ubuntu 25.04](https://repology.org/badge/version-for-repo/ubuntu_25_04/amule.svg)](https://packages.ubuntu.com/plucky/amule) |
-| [![Ubuntu 25.10](https://repology.org/badge/version-for-repo/ubuntu_25_10/amule.svg)](https://repology.org/project/amule/versions) | [![Ubuntu 26.04 LTS](https://repology.org/badge/version-for-repo/ubuntu_26_04/amule.svg)](https://repology.org/project/amule/versions) | [![Ubuntu 26.10](https://repology.org/badge/version-for-repo/ubuntu_26_10/amule.svg)](https://repology.org/project/amule/versions) |
-
----
-
-## Development Statistics
-
-| aMule-project (frozen) | [aMule-org](https://github.com/amule-org/amule) |
-| ---------------------- | --------- |
-| [![Open Pull Requests](https://img.shields.io/github/issues-pr/amule-project/amule)](https://github.com/amule-project/amule/pulls) | [![Open Pull Requests](https://img.shields.io/github/issues-pr/amule-org/amule)](https://github.com/amule-org/amule/pulls) |
-| [![Open Issues](https://img.shields.io/github/issues/amule-project/amule)](https://github.com/amule-project/amule/issues) | [![Open Issues](https://img.shields.io/github/issues/amule-org/amule)](https://github.com/amule-org/amule/issues) |
-| [![Bug](https://img.shields.io/github/issues/amule-project/amule/bug)](https://github.com/amule-project/amule/issues?q=is%3Aopen+is%3Aissue+label%3Abug) | [![Bug](https://img.shields.io/github/issues/amule-org/amule/bug)](https://github.com/amule-org/amule/issues?q=is%3Aopen+is%3Aissue+label%3Abug) |
-| [![Feature Request](https://img.shields.io/github/issues/amule-project/amule/feature%20request)](https://github.com/amule-project/amule/issues?labels=feature+request) | [![Feature Request](https://img.shields.io/github/issues/amule-org/amule/feature%20request)](https://github.com/amule-org/amule/issues?labels=feature+request) |
-| [![Enhancement](https://img.shields.io/github/issues/amule-project/amule/enhancement)](https://github.com/amule-project/amule/issues?labels=enhancement) | [![Enhancement](https://img.shields.io/github/issues/amule-org/amule/enhancement)](https://github.com/amule-org/amule/issues?labels=enhancement) |
-
-## Features
-
-* `amule` — all-in-one GUI client.
-* `amuled` — headless daemon, no GUI.
-* `amulegui` — remote GUI; connects to a local or remote `amuled` over the
-  EC (External Connection) protocol.
-* `amulecmd` — interactive CLI for a running `amuled`.
-* `amuleapi` — REST API for a running `amuled`.
-
-## Installation
-
-aMule ships pre-built binaries for every major desktop system. Building from
-source is also supported.
-
-### Pre-built binaries (recommended)
-
-Download the latest release for your platform from the
-[Releases page]. Quick start:
-
-* **Linux**
-  * Flatpak: `flatpak install ./appname.flatpak`
-  * AppImage: `chmod +x` and run
-  * Static tarball (headless, x64 / arm64): unpack and run — `amuled`, `amulecmd` and `amuleapi` with no shared-library dependencies, Web UI included
-* **macOS** — Universal2 `.dmg`: download, drag to `/Applications`.
-* **Windows** — choose either the **NSIS installer** `.exe` (Start-menu shortcuts, uninstaller, x64 / ARM64) or the **portable `.zip`** (no install, unzip and run).
-
-See [docs/INSTALL_BINARIES.md](docs/INSTALL_BINARIES.md) for
-per-platform notes — including the macOS unsigned-binary
-workaround, the Windows SmartScreen prompt, the Linux FUSE
-dependency for AppImage, and what the static tarball contains.
-
-[Releases page]: https://github.com/amule-org/amule/releases/latest
-
-### Building from source
-
-aMule uses CMake. Quick start:
+Install the prerequisites in [the upstream build guide](docs/INSTALL.md).
+For a native daemon-only build, from the repository root:
 
 ```sh
-cmake -B build -DBUILD_MONOLITHIC=YES -DBUILD_REMOTEGUI=YES
-cmake --build build -j"$(nproc)"
-sudo cmake --install build
+cmake -S . -B build -DBUILD_MONOLITHIC=OFF -DBUILD_DAEMON=ON \
+  -DBUILD_REMOTEGUI=OFF
+cmake --build build --target amuled
 ```
 
-See [docs/INSTALL.md](docs/INSTALL.md) for the full list of dependencies,
-build options (`BUILD_DAEMON`, `BUILD_AMULECMD`, `ENABLE_NLS`, `ENABLE_UPNP`,
-`ENABLE_IP2COUNTRY`, etc.), and platform-specific notes. The CI workflow
-[`.github/workflows/ccpp.yml`](.github/workflows/ccpp.yml) is the
-authoritative reference for the exact deps and flags used to build aMule
-on Linux, macOS, and Windows.
+This builds for the machine running the compiler, **not** necessarily for the
+NAS. The experimental TS-212 cross-build uses ARMv5TE soft-float, a QNAP
+glibc 2.5 sysroot and separately built target dependencies. A modern compiler
+with its default sysroot produces an incompatible binary. There is currently
+no verified one-command clean build of the complete ARM dependency stack; see
+[the target build notes](packaging/ts212/README.md) for experiments and checks.
 
-## Setting Up
+## QPKG
 
-aMule comes with reasonable default settings and should be usable as-is.
-Two configuration steps are still worth doing on day one.
+Building the daemon and packaging it are separate steps. The QPKG build
+script takes QDK 2.5.3, the QNAP sysroot, a prebuilt verified private bundle
+and a new output directory; it also requires Podman and the build-host image
+described in the target build notes. It does not build the daemon or its
+dependency stack:
 
-### Open the ports — get a HighID
+```sh
+sh packaging/ts212/qpkg/build.sh \
+  /path/to/extracted/usr/share/QDK /path/to/qnap/sysroot \
+  /path/to/verified/private-bundle /path/to/new/output-directory
+```
 
-To receive a [HighID] you need to open aMule's ports on your firewall
-and/or forward them on your router. See the [network connectivity
-guide][network] for details.
+The QDK directory must come from the extracted QDK 2.5.3 package, with its
+`usr/bin/qpkg_encrypt` alongside `usr/share/QDK`. The bundle must contain
+`SHA256SUMS`, the ARM daemon, private libraries and CA bundle. The script
+verifies that manifest before packaging. The output directory must not already
+exist.
 
-[HighID]:  https://amule-org.github.io/docs/p2p-networks/ed2k/high-id "What is LowID and HighID?"
-[network]: https://amule-org.github.io/docs/manual/configuration/network-connectivity "Network connectivity"
+Install the QPKG manually through App Center. In-place upgrades are not
+supported; back up your configuration and data before uninstalling and
+reinstalling. The installer reuses the retained service account,
+configuration, EC password verifier and data. Reinstallation was tested in
+an isolated mock QTS environment, not yet on a NAS. If installation fails,
+inspect the installation log and retained state before retrying; do not
+delete data to clear the error.
 
-### Set bandwidth limits
+The package registers an App Center service and boot link, but startup after
+a reboot has not been verified. It stores
+executables under `/mnt/HDA_ROOT/.qpkg/aMuleTS212`, control state under
+`/mnt/HDA_ROOT/.config/aMuleTS212`, runtime configuration under
+`/mnt/HDA_ROOT/.config/aMuleTS212-runtime`, and downloads on the data volume.
+The package uses a private CA bundle that must be kept current.
 
-aMule ships with both upload and download caps disabled by default
-(`MaxUpload=0`, `MaxDownload=0` — both interpreted as literal
-unlimited). On a connection that aMule can saturate, that means
-aMule will eat all the bandwidth available to it, starving every
-other application sharing the link. **Setting realistic limits is
-strongly recommended.**
+## Remote GUI and password
 
-Under `Preferences → Connection`, set the limits to roughly **80 %
-of your actual line speed** to avoid saturating the upstream and
-starving your own traffic. Values are in **kibibytes per second**
-(KiB/s, units of 1024 bytes); ISP advertised speeds are usually in
-**megabits per second** (Mbps). To convert, multiply Mbps by **122**.
+EC (External Connections) is aMule's remote-control protocol. Use an
+`amulegui` built from a compatible revision; the 3.2.0 release does not support
+the mandatory authentication and encryption used by this daemon. The package
+listens on all NAS IPv4 interfaces, port 48072.
+This is not a LAN-only firewall: exposing TCP 48072 to the internet also
+exposes the control service. Prefer a VPN or SSH tunnel, use a strong unique
+password, and restrict access with a firewall. If direct internet access is
+necessary, forward TCP 48072 on the router to the NAS's stable LAN address;
+this has not been tested. Do not enable EC UPnP.
 
-> Example: a 100 Mbps / 20 Mbps fibre line → roughly 12 200 KiB/s
-> downstream and 2 440 KiB/s upstream. Set the limits to about
-> 9 800 down / 1 950 up to stay below the line cap.
+An administrator can retrieve the initially generated password over SSH,
+provided it has not since been changed or removed:
 
-## Reporting Bugs
+```sh
+ssh admin@NAS_HOST 'cat /mnt/HDA_ROOT/.config/aMuleTS212/ec-password'
+```
 
-If you find a bug or miss a feature, please open an issue on
-[GitHub][5] (preferred) or report it on the [forum]. A good bug report
-includes the exact aMule version (`amuled --version`), the platform you're
-on, and steps to reproduce. See the [bug report guide][bug-report] for
-detailed instructions on attaching backtraces and reproducer steps.
+To change it, connect to the NAS as an administrator with root privileges,
+stop the service, then run the password command with a terminal. Enter the
+new password twice; it is not echoed. Start the service afterwards:
 
-[5]:          https://github.com/amule-org/amule/issues "aMule Issues"
-[bug-report]: https://amule-org.github.io/docs/contributing/bug-report "Bug Report Instructions"
+```sh
+/etc/init.d/amuled-ts212.sh stop &&
+HOME=/mnt/HDA_ROOT/.config/aMuleTS212-runtime/home \
+LD_LIBRARY_PATH=/mnt/HDA_ROOT/.qpkg/aMuleTS212/lib \
+AMULE_CURL_CA_BUNDLE=/mnt/HDA_ROOT/.qpkg/aMuleTS212/certs/ca-certificates.crt \
+  /mnt/HDA_ROOT/.qpkg/aMuleTS212/bin/run-as-amuled \
+  /mnt/HDA_ROOT/.qpkg/aMuleTS212/bin/amuled \
+  --config-dir=/mnt/HDA_ROOT/.config/aMuleTS212-runtime/config \
+  --set-ec-pass-stdin &&
+/etc/init.d/amuled-ts212.sh start
+```
 
-## Contributing
-
-*Contributions are always welcome!*
-
-See the [contributing guide][contributing] for how to get involved. In short:
-
-* **Code** — fix a bug, implement a feature, improve performance. The preferred
-  path is a [pull request][6] on GitHub; patches on the [forum] also work.
-* **Translation** — translate aMule, its documentation, or its website into
-  your language.
-* **Documentation** — help improve the project documentation at
-  [amule-org.github.io/docs][Documentation].
-
-[6]:            https://github.com/amule-org/amule/pulls "aMule Pull Requests"
-[contributing]: https://amule-org.github.io/docs/contributing "Contributing to aMule"
-
-## Translations
-
-The translations of the application interface and the man pages live in this
-repository and can be edited either by opening a pull request — see the
-[Translations guide](https://amule-org.github.io/docs/developer/translations) —
-or through [Weblate](https://hosted.weblate.org/projects/amule/), a translation
-tool that stays in sync with git — see the
-[Weblate guide](https://amule-org.github.io/docs/developer/translations/weblate).
+If the password command fails, the service stays stopped; resolve the error
+before starting it again. The configuration stores a verifier rather than
+the plaintext password. The protected `ec-password` file is **not updated**
+when the password changes: it remains the old initial password and must not
+be used to recover the new one. Protect or remove that stale file after a
+successful change.
