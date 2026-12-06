@@ -1,12 +1,43 @@
 # aMule for ARM V5
 This is a porting of amule for the ARM V5 architecture.
 I did it to let amule run on my old QNap TS-212 NAS.
-It does not provide a GUI. You have to use amuleGUI for this.
+The daemon has no GUI of its own. Control it with `amulegui` over EC, or with the
+built-in web UI described below.
 
 This repo was forked from [amule](https://github.com/amule-project/amule) at commit f8b9e90b782110fcdfc7310c3ff317e5481ec0c0 (after v3.2.0 but before v3.3.0)
 
 The 0.2.0 installer supports a fresh
 installation or reinstall after removal; in-place upgrades are not supported.
+
+## Embedded REST API and web UI
+
+`amuled` has an opt-in, lightweight HTTP layer built in (no separate process, off by
+default). It exists because EC's full update (`EC_OP_GET_UPDATE`) builds state for every
+shared file, which makes a small NAS swap heavily. The embedded API never iterates shared
+files, so its cost does not grow with the library: the REST scaling test shows the same
+latency and memory with 20 and 30,000 shared files.
+
+- **REST API**: login (token), stats, downloads (list, add, pause, resume, cancel), active
+  uploads and one active search with paged results. See [docs/REST_API.md](docs/REST_API.md).
+- **Web UI**: a small plain-JavaScript interface (no framework, no build step, no
+  server-side rendering, about 18 KB gzipped) compiled into the daemon and served on the same
+  port. See [docs/WEB_UI.md](docs/WEB_UI.md).
+
+Enable it in `amule.conf` under `[ExternalConnect]`, then restart the daemon:
+
+```ini
+RestApiEnabled=1
+RestApiAddress=127.0.0.1
+RestApiPort=4714
+```
+
+It needs an EC password, and log in with that password. There is no TLS: keep the default
+loopback address and use an SSH tunnel or a TLS reverse proxy, or accept that the password and
+token cross your LAN in clear text. EC and `amulegui` keep working unchanged.
+
+Also in this fork: a Kad crash fix (a keyword entry whose publishers had all expired was saved
+and then aborted the daemon on the next start) and `--diagnostic-timing`, an opt-in switch for
+metadata-only timing logs of startup and EC requests.
 
 ## Build from source
 
