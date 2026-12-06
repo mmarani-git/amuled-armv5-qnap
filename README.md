@@ -26,6 +26,38 @@ with its default sysroot produces an incompatible binary. There is currently
 no verified one-command clean build of the complete ARM dependency stack; see
 [the target build notes](packaging/ts212/README.md) for experiments and checks.
 
+### Windows x64 remote GUI
+
+Install [MSYS2](https://www.msys2.org/) and open its **CLANG64** shell.
+Update MSYS2 as directed by its installer, then install the GUI build tools:
+
+```sh
+pacman -S --needed mingw-w64-clang-x86_64-toolchain \
+  mingw-w64-clang-x86_64-cmake mingw-w64-clang-x86_64-ninja \
+  mingw-w64-clang-x86_64-boost mingw-w64-clang-x86_64-crypto++ \
+  mingw-w64-clang-x86_64-wxwidgets3.3-msw mingw-w64-clang-x86_64-pkgconf \
+  mingw-w64-clang-x86_64-gettext mingw-w64-clang-x86_64-libmaxminddb \
+  mingw-w64-clang-x86_64-ca-certificates mingw-w64-clang-x86_64-python \
+  mingw-w64-clang-x86_64-zlib
+```
+
+From the source root, configure and build the remote GUI:
+
+```sh
+cmake -S . -B build-windows-gui -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_MONOLITHIC=OFF -DBUILD_REMOTEGUI=ON -DBUILD_DAEMON=OFF \
+  -DBUILD_AMULECMD=OFF -DBUILD_ED2K=OFF -DBUILD_AMULEAPI=OFF \
+  -DBUILD_TESTING=OFF -DENABLE_UPNP=OFF -DENABLE_MEDIA_PROBE=OFF \
+  -DENABLE_BFD=OFF
+cmake --build build-windows-gui --target amulegui --parallel 2
+cmake --install build-windows-gui --prefix "$PWD/amulegui-portable"
+```
+
+The install includes the executable, translations, runtime DLLs and CA
+bundle. For the full Windows package, see [the packaging guide](packaging/windows/README.md);
+its build script forcibly stops running aMule processes and replaces its
+staging directory.
+
 ## QPKG
 
 Building the daemon and packaging it are separate steps. The QPKG build
@@ -72,6 +104,22 @@ exposes the control service. Prefer a VPN or SSH tunnel, use a strong unique
 password, and restrict access with a firewall. If direct internet access is
 necessary, forward TCP 48072 on the router to the NAS's stable LAN address;
 this has not been tested. Do not enable EC UPnP.
+
+For a slow daemon, the remote GUI's `remote.conf` in its configuration
+directory can set these client-only timeouts in whole seconds:
+
+```ini
+[EC]
+ConnectTimeoutSeconds=120
+ReplyTimeoutSeconds=120
+```
+
+The connection timeout applies to initial connections and reconnects. The
+reply timeout applies when requests are pending. Unset values default to 15
+and 30 seconds, respectively. Values must be positive integers no greater
+than 2147483; invalid values are reported in `remotelogfile` and use the
+default. Restart the GUI after editing. `remote.conf` contains a password
+credential; keep it private.
 
 An administrator can retrieve the initially generated password over SSH,
 provided it has not since been changed or removed:
