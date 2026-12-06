@@ -9,6 +9,8 @@ install (FILES
 	IPv6.md
 	IPv6_Server_Sources.md
 	NAT_T_Protocol.md
+	REST_API.md
+	WEB_UI.md
 	INSTALL.md
 	LOGGING.md
 	IP2Country.md

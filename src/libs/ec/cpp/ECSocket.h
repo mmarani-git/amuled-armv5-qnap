@@ -207,11 +207,16 @@ public:
 	// gone -- the same #757 "wedge" as the kernel-FIN miss, on the self-close leg.
 	// Sites with their own UI-facing notification (CRemoteConnect::ProcessAuthPacket
 	// fires wxEVT_EC_CONNECTION) keep using plain CloseSocket.
-	void CloseAndDispatchLost()
+	void CloseAndDispatchLost(const char *reason = "unspecified")
 	{
+		OnLocalClose(reason);
 		InternalClose();
 		OnLost();
 	}
+
+	virtual void OnLocalClose(const char *) {}
+	virtual bool TraceReplyTiming() const { return false; }
+	virtual void OnReplyQueued(unsigned, unsigned, uint64) {}
 
 	bool HaveNotificationSupport() const { return m_haveNotificationSupport; }
 

@@ -185,6 +185,8 @@ The documentation has detailed walkthroughs for
 [amuled setup](https://amule-org.github.io/docs/manual/interfaces/amuled) and
 [amulecmd](https://amule-org.github.io/docs/manual/interfaces/amulecmd).
 For amuleapi and its Web UI, see [QUICKSTART-AMULEAPI.md](QUICKSTART-AMULEAPI.md).
+For the small polling HTTP API built into `amuled` itself, see [REST_API.md](REST_API.md);
+the browser UI it serves is described in [WEB_UI.md](WEB_UI.md).
 
 
 ## Reading the transfers window

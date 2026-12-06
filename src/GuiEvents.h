@@ -233,7 +233,7 @@ void Client_Delete(CClientRef client);
 // ASIO sockets
 void LibSocketConnect(CLibSocket *socket, int error);
 void LibSocketSend(CLibSocket *socket, int error);
-void LibSocketReceive(CLibSocket *socket, int error);
+void LibSocketReceive(CLibSocket *socket, int error, uint64 postedMillis);
 void LibSocketLost(CLibSocket *socket);
 // Offers an attached transport's queue on the main thread. Separate from
 // LibSocketSend because that one reports a completed write and reaches
@@ -601,8 +601,8 @@ inline void DoNotifyAlways(void (*func)(A1A, A2A, A3A), A1B arg1, A2B arg2, A3B 
 #define CoreNotify_LibSocketConnect(ptr, val) \
 	MuleNotify::DoNotifyAlways(&MuleNotify::LibSocketConnect, ptr, val)
 #define CoreNotify_LibSocketSend(ptr, val) MuleNotify::DoNotifyAlways(&MuleNotify::LibSocketSend, ptr, val)
-#define CoreNotify_LibSocketReceive(ptr, val) \
-	MuleNotify::DoNotifyAlways(&MuleNotify::LibSocketReceive, ptr, val)
+#define CoreNotify_LibSocketReceive(ptr, val, posted) \
+	MuleNotify::DoNotifyAlways(&MuleNotify::LibSocketReceive, ptr, val, posted)
 #define CoreNotify_LibSocketLost(ptr) MuleNotify::DoNotifyAlways(&MuleNotify::LibSocketLost, ptr)
 #define CoreNotify_LibSocketFlush(ptr) MuleNotify::DoNotifyAlways(&MuleNotify::LibSocketFlush, ptr)
 #define CoreNotify_LibSocketDestroy(ptr) MuleNotify::DoNotifyAlways(&MuleNotify::LibSocketDestroy, ptr)

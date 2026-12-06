@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>aMule</title>
+<link rel="stylesheet" href="/ui/style.css">
+<script type="module" src="/ui/app.js"></script>
+</head>
+<body>
+<div id="http-warning" class="banner warn" role="alert" hidden>Warning: this page is served over plain http from another host. Your password and session token cross the network unencrypted. Use an SSH tunnel or an https proxy.</div>
+<header id="top" hidden>
+<div class="bar">
+<span class="brand">aMule</span>
+<nav aria-label="Main">
+<a href="#/downloads" data-route="downloads">Downloads</a>
+<a href="#/uploads" data-route="uploads">Uploads</a>
+<a href="#/search" data-route="search">Search</a>
+</nav>
+<button id="logout" type="button" class="btn">Log out</button>
+</div>
+<section aria-label="Status"><dl id="status" class="statusbar"></dl></section>
+</header>
+<div id="conn" class="banner bad" role="status" hidden></div>
+<div id="notice" class="notice" aria-live="polite"></div>
+<main id="main"><p>Loading…</p></main>
+<noscript><p class="banner bad">This page needs JavaScript.</p></noscript>
+</body>
+</html>

@@ -100,6 +100,10 @@
 #include "LibSocket.h"            // Needed for SetSocketBindInterface
 #include "ListenSocket.h"         // Needed for CListenSocket
 #include "Logger.h"               // Needed for CLogger // Do_not_auto_remove
+#include "TimingDiagnostics.h"
+#ifdef AMULE_DAEMON
+#include "RestApi.h"
+#endif
 #include "MagnetURI.h"            // Needed for CMagnetURI
 #include "NetworkInterfaces.h"    // Needed for DetectNetworkInterfaces
 #include "OtherFunctions.h"
@@ -263,6 +267,9 @@ CamuleApp::CamuleApp()
 	uploadqueue = NULL;
 	ipfilter = NULL;
 	ECServerHandler = NULL;
+#ifdef AMULE_DAEMON
+	m_restApi = nullptr;
+#endif
 	glob_prefs = NULL;
 	m_statistics = NULL;
 	uploadBandwidthThrottler = NULL;
@@ -750,17 +757,34 @@ bool CamuleApp::OnInit()
 	// Handle uncaught exceptions
 	InstallMuleExceptionHandler();
 
+#ifdef AMULE_DAEMON
+	const auto initCommonStart = std::chrono::steady_clock::now();
+#endif
 	if (!InitCommon(AMULE_APP_BASE::argc, AMULE_APP_BASE::argv)) {
 		if (set_ec_pass_stdin) {
 			SetConfigureResult(false);
 		}
 		return false;
 	}
+#ifdef AMULE_DAEMON
+	if (theLogger.TimingDiagnosticsEnabled()) {
+		const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::steady_clock::now() - initCommonStart)
+					.count();
+		theLogger.TimingDiagnostic(wxString::Format(
+			"startup.init_common elapsed_ms=%llu", static_cast<unsigned long long>(ms)));
+	}
+#endif
 
 #ifdef AMULE_SHOW_SPLASH
 	const wxLongLong prefsStart = wxGetUTCTimeMillis();
 #endif
-	glob_prefs = new CPreferences();
+	{
+#ifdef AMULE_DAEMON
+		CTimingScope timing("startup.preferences");
+#endif
+		glob_prefs = new CPreferences();
+	}
 #ifdef AMULE_SHOW_SPLASH
 	const wxLongLong prefsDoneAt = wxGetUTCTimeMillis();
 #endif
@@ -998,7 +1022,12 @@ bool CamuleApp::OnInit()
 	chatsessions = new CChatSessionStore();
 	searchlist = new CSearchList();
 	browsemanager = new CBrowseManager();
-	knownfiles = new CKnownFileList(knownProgress);
+	{
+#ifdef AMULE_DAEMON
+		CTimingScope timing("startup.known_files");
+#endif
+		knownfiles = new CKnownFileList(knownProgress);
+	}
 #ifdef AMULE_SHOW_SPLASH
 	const wxLongLong knownDoneAt = wxGetUTCTimeMillis();
 	splash->SetProgress(_("Loading credits"), knownBandEnd, true);
@@ -1007,7 +1036,12 @@ bool CamuleApp::OnInit()
 	serverlist = new CServerList();
 
 	sharedfiles = new CSharedFileList(knownfiles);
-	clientcredits = new CClientCreditsList();
+	{
+#ifdef AMULE_DAEMON
+		CTimingScope timing("startup.client_credits");
+#endif
+		clientcredits = new CClientCreditsList();
+	}
 #ifdef AMULE_SHOW_SPLASH
 	const wxLongLong creditsDoneAt = wxGetUTCTimeMillis();
 	splash->SetProgress(_("Loading IP filter"), knownBandEnd, true);
@@ -1023,16 +1057,26 @@ bool CamuleApp::OnInit()
 	// alive in the daemon child with their POSIX threads gone, so FlushBuffer's PB_PENDING
 	// items would never drain and the `.part` file would stay at 0 bytes while the network
 	// side received chunks.
-	ipfilter = new CIPFilter();
+	{
+#ifdef AMULE_DAEMON
+		CTimingScope timing("startup.ip_filter");
+#endif
+		ipfilter = new CIPFilter();
+	}
 #ifdef AMULE_SHOW_SPLASH
 	const wxLongLong filterDoneAt = wxGetUTCTimeMillis();
 #endif
 
 	// Creates all needed listening sockets
 	wxString msg;
-	if (!ReinitializeNetwork(&msg)) {
-		AddLogLineNS("\n");
-		AddLogLineNS(msg);
+	{
+#ifdef AMULE_DAEMON
+		CTimingScope timing("startup.network_sockets");
+#endif
+		if (!ReinitializeNetwork(&msg)) {
+			AddLogLineNS("\n");
+			AddLogLineNS(msg);
+		}
 	}
 #ifdef ENABLE_IPV6
 	LogAddressFamilies(listensocket ? listensocket->BoundHost() : wxString());
@@ -1108,6 +1152,18 @@ bool CamuleApp::OnInit()
 
 	m_AsioService = new CAsioService;
 
+#ifdef AMULE_DAEMON
+	// Opt-in REST API; nothing is constructed, bound or allocated unless enabled.
+	if (thePrefs::RestApiEnabled()) {
+		m_restApi = new CRestApi;
+		if (!m_restApi->Start(
+			    thePrefs::RestApiAddress(), thePrefs::RestApiPort(), thePrefs::RestApiWebRoot())) {
+			delete m_restApi;
+			m_restApi = nullptr;
+		}
+	}
+#endif
+
 	// Start performing background tasks. This starts loading the IP filter right away; the
 	// log is confusing, because background log entries only print once the foreground goes
 	// idle, which is after the partfiles have loaded.
@@ -1139,6 +1195,9 @@ bool CamuleApp::OnInit()
 	splash->SetProgress(_("Initializing network"), knownBandEnd, true);
 #endif
 	if (thePrefs::GetNetworkED2K()) {
+#ifdef AMULE_DAEMON
+		CTimingScope timing("startup.server_list");
+#endif
 		serverlist->Init();
 	}
 
@@ -1237,8 +1296,18 @@ bool CamuleApp::OnInit()
 		m_splashPollTimer.Start(1000);
 	}
 #else
-	downloadqueue->LoadMetFiles(thePrefs::GetTempDir());
-	sharedfiles->Reload();
+	{
+#ifdef AMULE_DAEMON
+		CTimingScope timing("startup.part_files");
+#endif
+		downloadqueue->LoadMetFiles(thePrefs::GetTempDir());
+	}
+	{
+#ifdef AMULE_DAEMON
+		CTimingScope timing("startup.shared_scan");
+#endif
+		sharedfiles->Reload();
+	}
 #endif
 
 	// Restore search results saved on a previous clean shutdown (StoredSearches.met).
@@ -3244,6 +3313,15 @@ void CamuleApp::ShutDown()
 	ECServerHandler->CancelNotificationDrains();
 
 	ReportShutdownStatus(_("Stopping network services..."));
+
+#ifdef AMULE_DAEMON
+	// Needs the Asio threads to drain its connections, so it goes first.
+	if (m_restApi) {
+		m_restApi->Stop();
+		delete m_restApi;
+		m_restApi = nullptr;
+	}
+#endif
 
 	// Stop ASIO thread
 	m_AsioService->Stop();

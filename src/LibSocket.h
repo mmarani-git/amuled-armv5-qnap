@@ -122,6 +122,8 @@ public:
 	// Milliseconds since the send that refused a write finished, once; 0 if none did or for a
 	// transport.
 	uint64 TakeSendWakeDelay();
+	void SetReadEventTiming(bool enabled);
+	virtual void OnReadEventDelay(uint64) {}
 
 	// Show we're ready for another event
 	void EventProcessed();

@@ -64,6 +64,7 @@
 #endif
 
 #include "LibSocket.h"
+#include "AsioContextAccess.h"
 #include "AddressFamilyPolicyAsio.h" // ListenerBindFor, for a listener that follows the policy
 #include "NetworkAddressAsio.h"
 #include "PeerAddressing.h"  // Needed for OutboundIPv6Source
@@ -143,6 +144,16 @@ static io_context &NextTcpContext()
 {
 	static std::atomic<unsigned> next{ 0 };
 	return s_ioContexts[next.fetch_add(1, std::memory_order_relaxed) % s_ioContexts.size()];
+}
+
+io_context &AsioListenerContext()
+{
+	return s_io_service;
+}
+
+io_context &AsioNextContext()
+{
+	return NextTcpContext();
 }
 
 // The network interface to bind every socket to (empty = system default). Pushed in by the
@@ -550,6 +561,7 @@ public:
 	void OnWrapperGone() { m_libSocket.store(nullptr, std::memory_order_release); }
 
 	void Notify(bool notify) { m_notify = notify; }
+	void SetReadEventTiming(bool enabled) { m_readEventTiming.store(enabled, std::memory_order_relaxed); }
 
 	// Bound the synchronous connect (0 = no bound, the default). Only
 	// honoured on the sync connect path -- see Connect().
@@ -1110,7 +1122,13 @@ private:
 
 		if (!m_eventPending.exchange(true, std::memory_order_acq_rel)) {
 			AddDebugLogLineF(logAsio, CFormat("Post read event %d %s") % from % m_IP);
-			CoreNotify_LibSocketReceive(wrapper, m_ErrorCode.load());
+			const uint64 posted =
+				m_readEventTiming.load(std::memory_order_relaxed)
+					? std::chrono::duration_cast<std::chrono::milliseconds>(
+						  std::chrono::steady_clock::now().time_since_epoch())
+						  .count()
+					: 0;
+			CoreNotify_LibSocketReceive(wrapper, m_ErrorCode.load(), posted);
 		}
 	}
 
@@ -1394,6 +1412,7 @@ private:
 	// atomic: posted from the ASIO thread and cleared on the main thread, and
 	// it is the latch that decides whether a completed read gets announced
 	std::atomic<bool> m_eventPending;
+	std::atomic<bool> m_readEventTiming{ false };
 	std::atomic<char *>
 		m_sendBuffer; // atomic: shared between throttler thread (Write) and ASIO thread (HandleSend)
 	std::atomic<bool> m_blocksWrite; // atomic: shared between throttler thread (BlocksWrite) and ASIO
@@ -1600,6 +1619,11 @@ uint64 CLibSocket::TakeSendWakeDelay()
 	return m_transport ? 0 : m_aSocket->TakeSendWakeDelay();
 }
 
+void CLibSocket::SetReadEventTiming(bool enabled)
+{
+	m_aSocket->SetReadEventTiming(enabled);
+}
+
 void CLibSocket::EventProcessed()
 {
 	m_transportReadEventPending.store(false, std::memory_order_release);
@@ -1645,7 +1669,7 @@ void CLibSocket::OnStreamConnected()
 void CLibSocket::PostTransportReadEvent()
 {
 	if (!m_transportReadEventPending.exchange(true, std::memory_order_acq_rel)) {
-		CoreNotify_LibSocketReceive(this, 0);
+		CoreNotify_LibSocketReceive(this, 0, static_cast<uint64>(0));
 	}
 }
 
@@ -2682,7 +2706,7 @@ void LibSocketFlush(CLibSocket *socket)
 	socket->FlushTransport();
 }
 
-void LibSocketReceive(CLibSocket *socket, int error)
+void LibSocketReceive(CLibSocket *socket, int error, uint64 postedMillis)
 {
 	socket->EventProcessed();
 	if (socket->IsDestroying()) {
@@ -2692,6 +2716,13 @@ void LibSocketReceive(CLibSocket *socket, int error)
 		AddDebugLogLineF(logAsio, CFormat("LibSocketReceive Proxy %s %d") % socket->GetIP() % error);
 		socket->OnProxyEvent(MULE_SOCKET_INPUT);
 	} else {
+		if (postedMillis != 0) {
+			const uint64 now =
+				static_cast<uint64>(std::chrono::duration_cast<std::chrono::milliseconds>(
+					std::chrono::steady_clock::now().time_since_epoch())
+						.count());
+			socket->OnReadEventDelay(now >= postedMillis ? now - postedMillis : 0);
+		}
 		AddDebugLogLineF(logAsio, CFormat("LibSocketReceive %s %d") % socket->GetIP() % error);
 		socket->OnReceive(error);
 	}

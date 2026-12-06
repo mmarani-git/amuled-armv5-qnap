@@ -35,6 +35,7 @@ using namespace std;
 #include "../../../Logger.h"
 #include <common/Format.h> // Needed for CFormat
 #include "ECLog.h"
+#include <chrono>
 
 #define EC_COMPRESSION_LEVEL Z_DEFAULT_COMPRESSION
 #define EC_MAX_UNCOMPRESSED 1024
@@ -509,7 +510,20 @@ void CECSocket::OnInput()
 				CSmartPtr<const CECPacket> reply(
 					OnPacketReceived(packet.get(), m_curr_packet_len));
 				if (reply.get() && IsSocketConnected()) {
+					const bool trace = TraceReplyTiming();
+					const auto started = trace ? std::chrono::steady_clock::now()
+								   : std::chrono::steady_clock::time_point();
+					const unsigned requestOp = packet->GetOpCode();
+					const unsigned replyOp = reply->GetOpCode();
 					SendPacket(reply.get());
+					if (trace) {
+						const auto elapsed =
+							std::chrono::duration_cast<std::chrono::milliseconds>(
+								std::chrono::steady_clock::now() - started)
+								.count();
+						OnReplyQueued(
+							requestOp, replyOp, static_cast<uint64>(elapsed));
+					}
 				}
 				if (!IsSocketConnected()) {
 					return;
@@ -678,7 +692,7 @@ bool CECSocket::ReadHeader()
 	const size_t max_packet_bytes = IsAuthorized() ? (size_t)256 * 1024 * 1024 : (size_t)16 * 1024 * 1024;
 	if (m_bytes_needed > max_packet_bytes) {
 		AddDebugLogLineN(logEC, CFormat("ReadHeader: packet too big: %d") % m_bytes_needed);
-		CloseAndDispatchLost();
+		CloseAndDispatchLost("packet_too_large");
 		return false;
 	}
 	m_curr_rx_data->Rewind();
@@ -695,7 +709,7 @@ bool CECSocket::ReadHeader()
 			AddDebugLogLineN(logEC,
 				CFormat("ReadHeader: resize (%d -> %d) on non autorized socket") %
 					currLength % m_bytes_needed);
-			CloseAndDispatchLost();
+			CloseAndDispatchLost("unauthorized_packet_resize");
 			return false;
 		}
 		// Don't make buffer smaller than EC_SOCKET_BUFFER_SIZE
@@ -1002,7 +1016,7 @@ uint32 CECSocket::WritePacket(const CECPacket *packet)
 	if (flags & EC_FLAG_ENCRYPTED) {
 		if (!SealOutputQueue(outputStart)) {
 			AddDebugLogLineN(logEC, "WritePacket: sealing failed");
-			CloseAndDispatchLost();
+			CloseAndDispatchLost("reply_sealing_failed");
 			return 0;
 		}
 	}
@@ -1146,7 +1160,7 @@ void CECSocket::SendCachedBodyResponse(
 	if (flags & EC_FLAG_ENCRYPTED) {
 		if (!SealOutputQueue(outputStart)) {
 			AddDebugLogLineN(logEC, "SendCachedBodyResponse: sealing failed");
-			CloseAndDispatchLost();
+			CloseAndDispatchLost("cached_reply_sealing_failed");
 			return;
 		}
 	}
@@ -1203,7 +1217,7 @@ const CECPacket *CECSocket::ReadPacket()
 		// Protocol error - other end might use an older protocol
 		AddDebugLogLineN(logEC, "ReadPacket: protocol error");
 		cout << "ReadPacket: packet have invalid flags " << flags << '\n';
-		CloseAndDispatchLost();
+		CloseAndDispatchLost("invalid_packet_flags");
 		return 0;
 	}
 
@@ -1217,7 +1231,7 @@ const CECPacket *CECSocket::ReadPacket()
 		fprintf(stderr, "amule: %s\n", message);
 		fflush(stderr);
 		AddLogLineC(message);
-		CloseAndDispatchLost();
+		CloseAndDispatchLost("unencrypted_packet");
 		return nullptr;
 	}
 
@@ -1226,7 +1240,7 @@ const CECPacket *CECSocket::ReadPacket()
 			// A sealed packet before the keys exist is either a protocol
 			// error or someone trying their luck.
 			AddDebugLogLineN(logEC, "ReadPacket: encrypted packet before key setup");
-			CloseAndDispatchLost();
+			CloseAndDispatchLost("encrypted_before_key_setup");
 			return nullptr;
 		}
 		if (!OpenReceivedBody()) {
@@ -1244,7 +1258,7 @@ const CECPacket *CECSocket::ReadPacket()
 				"amule: EC packet failed authentication (flagged encrypted but the tag "
 				"did not verify) - dropping the connection.\n");
 			fflush(stderr);
-			CloseAndDispatchLost();
+			CloseAndDispatchLost("packet_authentication_failed");
 			return nullptr;
 		}
 		m_rx_sealed_seen = true;
@@ -1253,7 +1267,7 @@ const CECPacket *CECSocket::ReadPacket()
 		// covers. A failed login's clear AUTH_FAIL comes before any sealed packet, so this only
 		// catches packets injected into the established session.
 		AddDebugLogLineN(logEC, "ReadPacket: cleartext packet on an encrypted session, dropping");
-		CloseAndDispatchLost();
+		CloseAndDispatchLost("unencrypted_packet");
 		return nullptr;
 	}
 
@@ -1270,7 +1284,7 @@ const CECPacket *CECSocket::ReadPacket()
 			AddDebugLogLineN(logEC, "ReadPacket: zlib error");
 			ShowZError(zerror, &m_z);
 			cout << "ReadPacket: failed zlib init" << '\n';
-			CloseAndDispatchLost();
+			CloseAndDispatchLost("decompression_init_failed");
 			return 0;
 		}
 	}
@@ -1287,7 +1301,7 @@ const CECPacket *CECSocket::ReadPacket()
 		cout << "ReadPacket: error in packet read" << '\n';
 		delete packet;
 		packet = NULL;
-		CloseAndDispatchLost();
+		CloseAndDispatchLost("invalid_packet_body");
 	}
 
 	if (flags & EC_FLAG_ZLIB) {
@@ -1296,7 +1310,7 @@ const CECPacket *CECSocket::ReadPacket()
 			AddDebugLogLineN(logEC, "ReadPacket: zlib error");
 			ShowZError(zerror, &m_z);
 			cout << "ReadPacket: failed zlib free" << '\n';
-			CloseAndDispatchLost();
+			CloseAndDispatchLost("decompression_cleanup_failed");
 		}
 	}
 

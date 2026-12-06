@@ -3183,6 +3183,28 @@ if (ENABLE_INTEGRATION_TESTS AND ENABLE_UPNP AND Python3_Interpreter_FOUND AND U
 endif ()
 if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 	if (Python3_Interpreter_FOUND)
+		add_test (NAME TimingDiagnosticsIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/TimingDiagnosticsIntegrationTest.py $<TARGET_FILE:amuled>)
+		set_tests_properties (TimingDiagnosticsIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME RestApiSkeletonIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/RestApiSkeletonIntegrationTest.py $<TARGET_FILE:amuled>)
+		set_tests_properties (RestApiSkeletonIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME RestApiStaticIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/RestApiStaticIntegrationTest.py $<TARGET_FILE:amuled>)
+		set_tests_properties (RestApiStaticIntegrationTest PROPERTIES LABELS "integration")
+		add_test (NAME RestApiEndpointsIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/RestApiEndpointsIntegrationTest.py $<TARGET_FILE:amuled>)
+		set_tests_properties (RestApiEndpointsIntegrationTest PROPERTIES LABELS "integration" TIMEOUT 600)
+		# Hashes tens of thousands of tiny files and polls for minutes: size it with
+		# REST_SCALING_FILES / REST_SCALING_ITERATIONS.
+		add_test (NAME RestApiScalingIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/RestApiScalingIntegrationTest.py $<TARGET_FILE:amuled>)
+		set_tests_properties (RestApiScalingIntegrationTest PROPERTIES LABELS "integration" TIMEOUT 3600)
 		add_test (NAME ECDisconnectIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ECDisconnectIntegrationTest.py $<TARGET_FILE:amuled>
@@ -3976,6 +3998,13 @@ if (AMULE_TEST_NODE_EXECUTABLE)
 		COMMAND ${AMULE_TEST_NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/DownloadDeleteTest.mjs)
 	add_test (NAME MagnetLinkTest
 		COMMAND ${AMULE_TEST_NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/MagnetLinkTest.mjs)
+	# The web UI's pure modules (format, API client, poller); the files live outside the shipped webui/.
+	add_test (NAME WebUiUnitTest
+		COMMAND ${AMULE_TEST_NODE_EXECUTABLE} --test
+			${CMAKE_SOURCE_DIR}/unittests/webui/format.test.mjs
+			${CMAKE_SOURCE_DIR}/unittests/webui/api.test.mjs
+			${CMAKE_SOURCE_DIR}/unittests/webui/poller.test.mjs)
+	set_tests_properties (WebUiUnitTest PROPERTIES LABELS "webui")
 endif ()
 
 # Obfuscation cipher wire compatibility, using the production buffer and cipher.
@@ -4226,6 +4255,11 @@ foreach (ec_wire_test IN ITEMS
 	SharedFileReverifyIntegrationTest
 	SharedMembershipIntegrationTest
 	ShortBlockPacketIntegrationTest
+	TimingDiagnosticsIntegrationTest
+	RestApiSkeletonIntegrationTest
+	RestApiStaticIntegrationTest
+	RestApiEndpointsIntegrationTest
+	RestApiScalingIntegrationTest
 	StartPausedIntegrationTest
 	SleepModeDaemonIntegrationTest
 	SymlinkShareRootIntegrationTest

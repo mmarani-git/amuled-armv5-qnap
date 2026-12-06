@@ -540,6 +540,9 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 		"Values: on|off.");
 #ifdef AMULE_DAEMON
 	cmdline.AddSwitch("f", "full-daemon", "Fork to background.");
+	cmdline.AddSwitch("",
+		"diagnostic-timing",
+		"Write metadata-only startup and EC timing diagnostics to the logfile.");
 	cmdline.AddOption("p", "pid-file", "After fork, create a pid-file in the given fullname file.");
 	cmdline.AddSwitch("",
 		"set-ec-pass-stdin",
@@ -735,6 +738,7 @@ bool CamuleAppCommon::InitCommon(int argc, wxChar **argv)
 
 	theLogger.SetEnabledStdoutLog(cmdline.Found("log-stdout"));
 #ifdef AMULE_DAEMON
+	theLogger.SetTimingDiagnostics(cmdline.Found("diagnostic-timing"));
 	set_ec_pass_stdin = cmdline.Found("set-ec-pass-stdin");
 	// main() does not fork for a one-shot run either.
 	enable_daemon_fork = cmdline.Found("full-daemon") && !set_ec_pass_stdin;

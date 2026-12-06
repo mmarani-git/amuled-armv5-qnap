@@ -173,6 +173,17 @@ private:
 class CLogger : public wxEvtHandler
 {
 public:
+	void SetTimingDiagnostics(bool enabled)
+	{
+		m_timingDiagnostics.store(enabled, std::memory_order_relaxed);
+	}
+	bool TimingDiagnosticsEnabled() const { return m_timingDiagnostics.load(std::memory_order_relaxed); }
+	void TimingDiagnostic(const wxString &message)
+	{
+		if (TimingDiagnosticsEnabled()) {
+			Log(LogLevel::Debug, "timing", message, false, false, false);
+		}
+	}
 	/// True if debug messages should be generated for this category.
 	bool IsEnabled(DebugType type) const
 	{
@@ -274,6 +285,7 @@ private:
 	// Publish effective category gates so a disabled call costs one inline atomic load.
 	// Category selections and m_verbose are only changed on the main thread.
 	std::atomic<bool> m_debugEnabled[logCategoryCount]{};
+	std::atomic<bool> m_timingDiagnostics{ false };
 	bool m_verbose = false;
 	std::atomic<bool> m_verboseLogfile{ false };
 	class wxFFileOutputStream *applog; // the logfile

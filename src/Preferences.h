@@ -34,6 +34,7 @@
 
 #include <wx/arrstr.h> // Needed for wxArrayString
 
+#include <atomic>
 #include <map>
 #include <utility>
 #include <vector>
@@ -637,7 +638,15 @@ public:
 	static uint32 ECAuthFailureThreshold() { return s_ECAuthFailureThreshold; }
 	static uint32 ECAuthLockoutSeconds() { return s_ECAuthLockoutSeconds; }
 	static void SetECPort(uint32 val) { s_ECPort = val; }
+	// Embedded REST API (amuled only; config-only, no dialog field).
+	static bool RestApiEnabled() { return s_RestApiEnabled; }
+	static const wxString &RestApiAddress() { return s_RestApiAddress; }
+	static uint32 RestApiPort() { return s_RestApiPort; }
+	static const wxString &RestApiWebRoot() { return s_RestApiWebRoot; }
 	static const wxString &ECPasswordVerifier() { return s_ECPasswordVerifier; }
+	// Bumped whenever the EC password verifier changes; readable from any thread. The REST API
+	// ties its bearer tokens to the value they were issued under.
+	static uint32 ECPasswordGeneration() { return s_ECPasswordGeneration.load(std::memory_order_acquire); }
 #ifndef CLIENT_GUI
 	static bool SetECPass(const wxString &pass);
 	static bool SetECPasswordVerifier(const wxString &record);
@@ -653,6 +662,7 @@ public:
 	{
 		const bool placeholder = s_ECPasswordInput.IsEmpty() || s_ECPasswordInput == "********";
 		s_ECPasswordVerifier = verifier;
+		s_ECPasswordGeneration.fetch_add(1, std::memory_order_release);
 		if (placeholder)
 			ClearPendingECPass();
 	}
@@ -1192,7 +1202,12 @@ protected:
 	static uint32 s_ECAuthFailureWindowSeconds;
 	static uint32 s_ECAuthFailureThreshold;
 	static uint32 s_ECAuthLockoutSeconds;
+	static bool s_RestApiEnabled;
+	static wxString s_RestApiAddress;
+	static uint32 s_RestApiPort;
+	static wxString s_RestApiWebRoot;
 	static wxString s_ECPasswordVerifier;
+	static std::atomic<uint32> s_ECPasswordGeneration;
 	static wxString s_ECPasswordLoadError;
 	static wxString s_ECPasswordInput;
 	static bool s_TransmitOnlyUploadingClients;

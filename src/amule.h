@@ -94,6 +94,9 @@ class CIPFilter;
 class UploadBandwidthThrottler;
 class CUploadDiskIOThread;
 class CAsioService;
+#ifdef AMULE_DAEMON
+class CRestApi;
+#endif
 #ifdef ENABLE_UPNP
 class CUPnPControlPoint;
 class CUPnPPortMapping;
@@ -480,6 +483,9 @@ public:
 	UploadBandwidthThrottler *uploadBandwidthThrottler;
 	CUploadDiskIOThread *uploadDiskIOThread; // eMule ref: emule.h:92
 	CAsioService *m_AsioService;
+#ifdef AMULE_DAEMON
+	CRestApi *m_restApi;
+#endif
 #ifdef ENABLE_UPNP
 	CUPnPControlPoint *m_upnp;
 #ifdef ENABLE_IPV6

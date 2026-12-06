@@ -29,6 +29,7 @@
 #include <set>       // Needed for std::set (m_lastSentSharedFileIds)
 #include <list>      // Needed for std::list (multi-search LRU ring)
 #include <algorithm> // Needed for std::find (multi-search LRU ring), std::remove_if
+#include <chrono>
 
 #include <ec/cpp/ECMuleSocket.h> // Needed for CECSocket
 
@@ -68,6 +69,7 @@
 #endif
 #include "Preferences.h" // Needed for CPreferences
 #include "Logger.h"
+#include "TimingDiagnostics.h"
 #include "GuiEvents.h"     // Needed for Notify_* macros
 #include "Statistics.h"    // Needed for theStats
 #include "KnownFileList.h" // Needed for CKnownFileList
@@ -427,6 +429,12 @@ public:
 
 	virtual const CECPacket *OnPacketReceived(const CECPacket *packet, uint32 trueSize);
 	virtual void OnLost();
+	virtual void OnError();
+	void OnLocalClose(const char *reason) override;
+	void OnReadEventDelay(uint64 ms) override;
+	bool TraceReplyTiming() const override { return theLogger.TimingDiagnosticsEnabled(); }
+	void OnReplyQueued(unsigned requestOp, unsigned replyOp, uint64 ms) override;
+	void TraceAccepted();
 
 	virtual void WriteDoneAndQueueEmpty();
 
@@ -448,6 +456,12 @@ public:
 
 private:
 	ECNotifier *m_ec_notifier;
+	unsigned m_timingConnection = 0;
+	unsigned m_timingRequest = 0;
+	std::chrono::steady_clock::time_point m_timingAccepted;
+	bool m_timingLocalClose = false;
+	const char *m_timingCloseReason = "transport";
+	bool m_timingCachedReply = false;
 
 	const CECPacket *Authenticate(const CECPacket *);
 
@@ -489,6 +503,9 @@ public:
 
 private:
 	CECPacket *ProcessRequest2(const CECPacket *request);
+	void SendCachedTimed(unsigned requestOp,
+		uint8 replyOp,
+		const std::vector<std::shared_ptr<const std::vector<unsigned char>>> &blobs);
 
 	virtual bool IsAuthorized() { return m_conn_state == CONN_ESTABLISHED; }
 
@@ -628,6 +645,70 @@ CECServerSocket::~CECServerSocket()
 {
 	wxASSERT(theApp->ECServerHandler);
 	theApp->ECServerHandler->RemoveSocket(this);
+}
+
+void CECServerSocket::TraceAccepted()
+{
+	if (!theLogger.TimingDiagnosticsEnabled()) {
+		return;
+	}
+	static unsigned nextConnection = 0;
+	m_timingConnection = ++nextConnection;
+	m_timingAccepted = std::chrono::steady_clock::now();
+	SetReadEventTiming(true);
+	theLogger.TimingDiagnostic(wxString::Format("ec connection=%u accepted", m_timingConnection));
+}
+
+void CECServerSocket::OnReadEventDelay(uint64 ms)
+{
+	if (ms >= 10) {
+		theLogger.TimingDiagnostic(wxString::Format("ec connection=%u read_event_queue_ms=%llu",
+			m_timingConnection,
+			static_cast<unsigned long long>(ms)));
+	}
+}
+
+void CECServerSocket::OnLocalClose(const char *reason)
+{
+	m_timingLocalClose = true;
+	m_timingCloseReason = reason;
+}
+
+void CECServerSocket::OnError()
+{
+	if (theLogger.TimingDiagnosticsEnabled()) {
+		theLogger.TimingDiagnostic(wxString::Format(
+			"ec connection=%u socket_error=%d", m_timingConnection, LastError()));
+	}
+	CECSocket::OnError();
+}
+
+void CECServerSocket::OnReplyQueued(unsigned requestOp, unsigned replyOp, uint64 ms)
+{
+	theLogger.TimingDiagnostic(
+		wxString::Format("ec connection=%u request=%u op=%u reply=%u send_call_ms=%llu",
+			m_timingConnection,
+			m_timingRequest,
+			requestOp,
+			replyOp,
+			static_cast<unsigned long long>(ms)));
+}
+
+void CECServerSocket::SendCachedTimed(unsigned requestOp,
+	uint8 replyOp,
+	const std::vector<std::shared_ptr<const std::vector<unsigned char>>> &blobs)
+{
+	const bool trace = theLogger.TimingDiagnosticsEnabled();
+	const auto started =
+		trace ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point();
+	SendCachedBodyResponse(replyOp, blobs);
+	if (trace) {
+		m_timingCachedReply = true;
+		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::steady_clock::now() - started)
+					     .count();
+		OnReplyQueued(requestOp, replyOp, static_cast<uint64>(elapsed));
+	}
 }
 
 void CECServerSocket::NegotiateAEAD(const CECPacket *request, CECPacket *response)
@@ -780,11 +861,31 @@ const CECPacket *CECServerSocket::OnPacketReceived(const CECPacket *packet, uint
 		return nullptr;
 	}
 
+	const bool trace = theLogger.TimingDiagnosticsEnabled();
+	std::chrono::steady_clock::time_point started;
+	const unsigned stateBefore = m_conn_state;
+	if (trace) {
+		++m_timingRequest;
+		m_timingCachedReply = false;
+		const auto age = std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::steady_clock::now() - m_timingAccepted)
+					 .count();
+		theLogger.TimingDiagnostic(
+			wxString::Format("ec connection=%u request=%u op=%u packet_bytes=%u state=%u "
+					 "since_accept_ms=%llu begin",
+				m_timingConnection,
+				m_timingRequest,
+				static_cast<unsigned>(packet->GetOpCode()),
+				static_cast<unsigned>(trueSize),
+				stateBefore,
+				static_cast<unsigned long long>(age)));
+		started = std::chrono::steady_clock::now();
+	}
 	if (m_conn_state == CONN_FAILED) {
 		// Client didn't close the socket when authentication failed.
 		AddLogLineN(_("Client sent packet after authentication failed."));
 		// A local close raises no lost event, and OnLost is what destroys the socket.
-		CloseAndDispatchLost();
+		CloseAndDispatchLost("packet_after_auth_failure");
 		return nullptr;
 	}
 
@@ -800,16 +901,38 @@ const CECPacket *CECServerSocket::OnPacketReceived(const CECPacket *packet, uint
 			// legitimate clear packet, a terminal AUTH_FAIL, only arrives before
 			// CONN_ESTABLISHED.
 			AddDebugLogLineN(logEC, "EC: cleartext packet on an encrypted session, dropping");
-			CloseAndDispatchLost();
+			CloseAndDispatchLost("unencrypted_packet");
 			return nullptr;
 		}
 		reply = ProcessRequest2(packet);
+	}
+	if (trace) {
+		const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+			std::chrono::steady_clock::now() - started)
+					     .count();
+		theLogger.TimingDiagnostic(wxString::Format("ec connection=%u request=%u op=%u reply=%d "
+							    "state=%u cached=%u processing_ms=%llu prepared",
+			m_timingConnection,
+			m_timingRequest,
+			static_cast<unsigned>(packet->GetOpCode()),
+			reply ? static_cast<int>(reply->GetOpCode()) : -1,
+			static_cast<unsigned>(m_conn_state),
+			m_timingCachedReply ? 1u : 0u,
+			static_cast<unsigned long long>(elapsed)));
 	}
 	return reply;
 }
 
 void CECServerSocket::OnLost()
 {
+	if (theLogger.TimingDiagnosticsEnabled()) {
+		theLogger.TimingDiagnostic(
+			wxString::Format("ec connection=%u closed local=%u socket_error=%d reason=%s",
+				m_timingConnection,
+				m_timingLocalClose ? 1u : 0u,
+				LastError(),
+				wxString::FromUTF8(m_timingCloseReason)));
+	}
 	m_conn_state = CONN_FAILED;
 	CancelNotifications();
 	AddLogLineN(_("External connection closed."));
@@ -1010,6 +1133,7 @@ void CExternalConnListener::OnAccept()
 	// Accept a new connection if one is pending, else exit. Accept(FALSE) is the
 	// non-blocking form, although if we got here there should ALWAYS be one pending.
 	if (AcceptWith(*sock, false)) {
+		sock->TraceAccepted();
 		// Apply the EC socket options on the freshly-accepted server-side socket,
 		// symmetrically with what the client just enabled: keepalive, so amuled detects
 		// a half-open EC client instead of sitting on the dead connection for the ~2h TCP
@@ -1127,7 +1251,12 @@ const CECPacket *CECServerSocket::Authenticate(const CECPacket *request)
 					// Reserve only compatible handshakes before expensive work;
 					// abandoned challenges still count toward the lockout.
 					theApp->ECServerHandler->AuthRateLimiter().NoteFailure(peerIp);
-					NegotiateAEAD(request, response);
+					{
+						CTimingScope timing("ec.handshake.key_exchange",
+							m_timingConnection,
+							m_timingRequest);
+						NegotiateAEAD(request, response);
+					}
 					const auto A = ECSRP::Field(*request, EC_TAG_SRP_A, ECSRP::WIDTH);
 					const auto credential =
 						ECSRP::Field(*request, EC_TAG_SRP_CREDENTIAL, 1).at(0);
@@ -1140,7 +1269,13 @@ const CECPacket *CECServerSocket::Authenticate(const CECPacket *request)
 							? theApp->GetEcTokenVerifier()
 							: ECSRP::Verifier::Decode(std::string(
 								  thePrefs::ECPasswordVerifier().utf8_str()));
-					const auto B = m_srp.Start(verifier, credential, A, m_aeadTranscript);
+					ECSRP::Bytes B;
+					{
+						CTimingScope timing("ec.handshake.srp_challenge",
+							m_timingConnection,
+							m_timingRequest);
+						B = m_srp.Start(verifier, credential, A, m_aeadTranscript);
+					}
 					m_srpCredential = credential;
 					m_srpVerifier = verifier.Encode();
 					const auto &profile = ECSRP::PROFILE_BYTES;
@@ -1149,7 +1284,12 @@ const CECPacket *CECServerSocket::Authenticate(const CECPacket *request)
 						EC_TAG_SRP_SALT, verifier.salt.size(), verifier.salt.data()));
 					response->AddTag(
 						CECTag(EC_TAG_SRP_PROFILE, profile.size(), profile.data()));
-					ActivateAEAD();
+					{
+						CTimingScope timing("ec.handshake.key_activation",
+							m_timingConnection,
+							m_timingRequest);
+						ActivateAEAD();
+					}
 					if (!IsCryptReady())
 						throw std::runtime_error("Encryption setup failed");
 				} catch (const std::exception &) {
@@ -1267,8 +1407,11 @@ const CECPacket *CECServerSocket::Authenticate(const CECPacket *request)
 					: ECSRP::Verifier::Decode(
 						  std::string(thePrefs::ECPasswordVerifier().utf8_str()))
 						  .Encode();
-			if (WasLastPacketEncrypted() && current == m_srpVerifier)
+			if (WasLastPacketEncrypted() && current == m_srpVerifier) {
+				CTimingScope timing(
+					"ec.handshake.srp_verify", m_timingConnection, m_timingRequest);
 				serverConfirm = m_srp.Verify(ECSRP::Field(*request, EC_TAG_SRP_M1, 32));
+			}
 		} catch (const std::exception &) {
 			m_srp.Reset();
 		}
@@ -3785,7 +3928,7 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 			std::vector<std::shared_ptr<const std::vector<unsigned char>>> blobs =
 				s_sharedFilesFullCache.GetBlobs(refs);
 			s_sharedFilesFullCache.PruneOutsideOf(refs);
-			SendCachedBodyResponse(EC_OP_SHARED_FILES, blobs);
+			SendCachedTimed(request->GetOpCode(), EC_OP_SHARED_FILES, blobs);
 			return NULL;
 		}
 		if (request->GetDetailLevel() != EC_DETAIL_INC_UPDATE) {
@@ -3820,7 +3963,7 @@ CECPacket *CECServerSocket::ProcessRequest2(const CECPacket *request)
 			std::vector<std::shared_ptr<const std::vector<unsigned char>>> blobs =
 				s_downloadQueueFullCache.GetBlobs(refs);
 			s_downloadQueueFullCache.PruneOutsideOf(refs);
-			SendCachedBodyResponse(EC_OP_DLOAD_QUEUE, blobs);
+			SendCachedTimed(request->GetOpCode(), EC_OP_DLOAD_QUEUE, blobs);
 			return NULL;
 		}
 		if (request->GetDetailLevel() != EC_DETAIL_INC_UPDATE) {

@@ -214,7 +214,12 @@ uint32 CPreferences::s_ECPort;
 uint32 CPreferences::s_ECAuthFailureWindowSeconds;
 uint32 CPreferences::s_ECAuthFailureThreshold;
 uint32 CPreferences::s_ECAuthLockoutSeconds;
+bool CPreferences::s_RestApiEnabled;
+wxString CPreferences::s_RestApiAddress;
+wxString CPreferences::s_RestApiWebRoot;
+uint32 CPreferences::s_RestApiPort;
 wxString CPreferences::s_ECPasswordVerifier;
+std::atomic<uint32> CPreferences::s_ECPasswordGeneration{ 0 };
 wxString CPreferences::s_ECPasswordLoadError;
 wxString CPreferences::s_ECPasswordInput;
 bool CPreferences::s_TransmitOnlyUploadingClients;
@@ -524,8 +529,10 @@ bool CPreferences::SetECPass(const wxString &digest)
 {
 	wxString error;
 	const bool ok = ECSRP::StoreCredential(*wxConfigBase::Get(), digest, s_ECPasswordVerifier, error);
-	if (ok)
+	if (ok) {
 		s_ECPasswordLoadError.clear();
+		s_ECPasswordGeneration.fetch_add(1, std::memory_order_release);
+	}
 	if (!error.IsEmpty())
 		AddLogLineC(error);
 	return ok;
@@ -538,8 +545,10 @@ bool CPreferences::SetECPasswordVerifier(const wxString &record)
 		ECSRP::StorePreparedCredential(*wxConfigBase::Get(), record, s_ECPasswordVerifier, error);
 	if (!error.IsEmpty())
 		AddLogLineC(error);
-	if (ok)
+	if (ok) {
 		s_ECPasswordLoadError.clear();
+		s_ECPasswordGeneration.fetch_add(1, std::memory_order_release);
+	}
 	return ok;
 }
 
@@ -1344,6 +1353,11 @@ void CPreferences::BuildItemList(const wxString &appdir)
 	s_MiscList.push_back(
 		MkCfg_Int("/ExternalConnect/AuthFailureThreshold", s_ECAuthFailureThreshold, 10));
 	s_MiscList.push_back(MkCfg_Int("/ExternalConnect/AuthLockoutSeconds", s_ECAuthLockoutSeconds, 300));
+	// Embedded REST API of the daemon: off by default and config-only, like the throttle above.
+	s_MiscList.push_back(new Cfg_Bool("/ExternalConnect/RestApiEnabled", s_RestApiEnabled, false));
+	s_MiscList.push_back(new Cfg_Str("/ExternalConnect/RestApiAddress", s_RestApiAddress, "127.0.0.1"));
+	s_MiscList.push_back(MkCfg_Int("/ExternalConnect/RestApiPort", s_RestApiPort, 4714));
+	s_MiscList.push_back(new Cfg_Str("/ExternalConnect/RestApiWebRoot", s_RestApiWebRoot, ""));
 
 	/** GUI behavior */
 	NewCfgItem(IDC_MACHIDEONCLOSE, (new Cfg_Bool("/GUI/HideOnClose", s_hideonclose, false)));

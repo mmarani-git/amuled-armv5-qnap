@@ -7,6 +7,7 @@ amuled \- the all\-platform eMule p2p client \- daemonized version
 .B_untranslated amuled
 .RB [ \-c " " \fI<path> ]
 .RB_untranslated [ \-\-log\-file " " \fI<file> ]
+.RB_untranslated [ \-\-diagnostic\-timing ]
 .RB_untranslated [ \-f ]
 .RB [ \-p " " \fI<path> ]
 .RB_untranslated [ \-o ]
@@ -42,6 +43,22 @@ An empty or absent configuration setting uses \fIlogfile\fR in the configuration
 On startup, the previous log is backed up to the same path with \fI.bak\fR appended.
 If the backup cannot be created, a warning is logged and the current session is appended to the existing log.
 Configuration changes take effect after restart.
+.TP
+.B_untranslated [ \-\-diagnostic\-timing ]\fR
+Write opt\-in DEBUG timing records to the logfile for startup phases and External
+Connections. Records contain operation codes and timing metadata, not EC packet
+contents or credentials. Read\-event queue delay is reported only at 10 ms or
+more; response send timing measures the send call, not delivery to the client.
+Logging adds overhead and is enabled only for this run. The daemon cannot
+determine whether a remote GUI's reply watchdog fired.
+EC states are 0 (initial), 1 (challenge sent), 2 (authenticated), and 3
+(authentication failed). A transport close does not identify whether the peer
+closed deliberately or the network failed. Locally initiated protocol closes
+include a reason when known.
+When the cached response path is invoked inside request processing, the
+prepared record has \fBcached=1\fR and \fBreply=\-1\fR; the earlier
+send\-call record names the intended response opcode. The processing time
+includes the cached send call.
 .TP
 .B_untranslated [ \-f\fR, \fB\-\-full\-daemon ]\fR
 Forks to background.
@@ -118,6 +135,46 @@ with aMule.
 The folders a remote EC or amuleapi client may point the incoming, temporary, shared or category download folders at, one absolute path per line. Empty or absent (the default) means every such remote folder change is refused. On a daemon\-only install, such as a container or the Android port with no monolithic aMule to edit the list in its GUI, create or edit this file and restart \fBamuled\fR to allow remote folder changes; relative lines are ignored.
 .SH MEDIA METADATA
 \fBamuled\fR runs its bundled \fBamule\-media\-probe\fR helper on each received file to extract the length, bitrate and codec tags it then publishes to the network. The helper must sit next to the \fBamuled\fR executable. This is on by default (\fBEnabled=1\fR under \fB[MediaMetadata]\fR in \fIamule.conf\fR); set \fBEnabled=0\fR there and restart to turn it off.
+.SH REST API
+\fBamuled\fR can serve a small HTTP/JSON API, polled by clients, without the cost of an EC update; its cost does not depend on the number of shared files. It is off by default; nothing is allocated or bound unless enabled. Configure it in \fIamule.conf\fR under \fB[ExternalConnect]\fR and restart:
+.TP
+.B RestApiEnabled\fR=0
+Set to 1 to enable the API. It refuses to start while the EC password is empty.
+.TP
+.B RestApiAddress\fR=127.0.0.1
+IP address to listen on (a literal address, not a host name). There is no TLS: a non\-loopback address is logged as a warning.
+.TP
+.B RestApiPort\fR=4714
+TCP port to listen on. If it cannot be bound, an error is logged and the daemon keeps running.
+.TP
+.B RestApiWebRoot\fR=
+Development only. When set to an existing directory, the web UI is read from there on every request instead of from the files embedded in the daemon; a warning is logged. Empty (the default) serves the embedded UI.
+.PP
+Authentication reuses the EC password. \fBPOST /login\fR with HTTP Basic credentials (any user name, the EC password) or a JSON body \fB{"password":"..."}\fR (or \fB{"password_md5":"<32 hex>"}\fR, the digest EC clients already store; it is as sensitive as the password) returns \fB{"token":"...","expires_in":3600}\fR. The password is verified once, on a short\-lived dedicated thread, one login at a time (another gets 503 with Retry\-After); five failures per minute from one address are answered with 429. Every other request must send \fBAuthorization: Bearer <token>\fR; at most 8 tokens live for one hour each, and all are revoked when the EC password changes.
+.PP
+Endpoints (JSON; \fBGET\fR bodies are cached for one second and carry an \fBETag\fR honoured through \fBIf\-None\-Match\fR):
+.TP
+.B GET /stats
+Transfer rates, session and total bytes, active uploads.
+.TP
+.B GET /downloads
+Part files in the download queue (at most 200, completed ones excluded): hash, name, size, completed size, speed, status, sources, priority.
+.TP
+.B POST /downloads
+\fB{"hash":"<32 hex>"}\fR adds a file from an open search result.
+.TP
+.B POST /downloads/{hash}/pause\fR, \fB/resume\fR, \fB/cancel
+Control one download. \fBcancel\fR deletes the partial download and its part files.
+.TP
+.B GET /uploads
+The clients currently uploading (at most 100): the file, upload rate and bytes sent. No client identity is exposed.
+.TP
+.B POST /search\fR, \fBGET /search\fR, \fBDELETE /search
+One API\-owned search at a time: start it with \fB{"q":"..."}\fR plus optional \fBnetwork\fR (kad, global, local), \fBtype\fR, \fBmin_size\fR, \fBmax_size\fR and \fBmin_sources\fR; read its results in pages with \fBoffset\fR and \fBlimit\fR; stop and free it.
+.PP
+The same port serves a browser UI made of plain static files (HTML, JavaScript modules and CSS; no server\-side rendering): \fBGET /\fR and \fB/index.html\fR return the page, \fBGET /ui/<path>\fR its other files. They need no token and carry restrictive security headers (a Content\-Security\-Policy that allows only same\-origin scripts and styles, \fBnosniff\fR and others). The files are the \fIwebui/\fR directory of the source tree, compressed into the \fBamuled\fR binary at build time and served gzipped when the client accepts it, with an \fBETag\fR and \fBCache\-Control: no\-cache\fR. Up to 16 connections are served at once.
+.PP
+The API has no TLS: keep the default loopback address and use an SSH tunnel or a reverse proxy for remote access. The full reference is in \fIREST_API.md\fR in the documentation directory.
 .SH REPORTING BUGS
 Please report bugs either on our forum (\fIhttps://github.com/amule-org/amule/discussions\fR), or in our bugtracker (\fIhttps://github.com/amule-org/amule/issues\fR).
 Please do not report bugs in e-mail, neither to our mailing list nor directly to any team member.
