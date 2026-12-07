@@ -3899,6 +3899,8 @@ target_include_directories (GeoIPUpdateScheduleTest PRIVATE ${CMAKE_SOURCE_DIR}/
 target_link_libraries (GeoIPUpdateScheduleTest muleunit mulecommon)
 add_test (NAME GeoIPUpdateScheduleTest COMMAND GeoIPUpdateScheduleTest)
 
+add_muleunit_test (CountryCacheTest)
+
 if (ENABLE_IP2COUNTRY)
 	add_executable (MaxMindDBUpdateTest
 		MaxMindDBUpdateTest.cpp

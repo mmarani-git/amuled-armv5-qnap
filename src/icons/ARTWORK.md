@@ -79,6 +79,17 @@ The API serves embedded PNGs at `/flags/{code}.png`, `/flags/{code}@2x.png` and
 flag routes return 404. The WebUI uses `srcset` at 2x/3x and removes it on a missing
 density so older APIs fall back to the base PNG. A missing base image is hidden.
 
+The daemon's separate embedded REST UI (`webui/`, not `src/webapi/static/`) also reads
+these same 759 checked-in PNG files directly at build time. It serves safe aliases
+`/ui/flags/{code}.png`, `/ui/flags/{code}-2x.png`, and `/ui/flags/{code}-3x.png`;
+`unknown` is included at every density. No artwork is copied or regenerated, no
+GUI icon loader is linked, and no external images are requested. Its upload-detail
+buttons use 16×12 logical pixels and density-aware `srcset`, falling back to the
+unknown PNG and then an operable text button if image loading fails. Development
+web-root mode still serves only the exact embedded flag inventory. The HTTP
+representation is gzip-wrapped like other embedded UI assets; inflating it yields
+the original checked-in PNG bytes, without re-encoding image data.
+
 ## Checks
 
 Build `IconArtworkTest` with testing and a GUI enabled. Under a native display
@@ -88,6 +99,11 @@ Build `IconArtworkTest` with testing and a GUI enabled. Under a native display
 ctest --test-dir build -R 'IconArtwork.*Test' --output-on-failure
 node unittests/browser-tests/country-flags.cjs
 ```
+
+For the daemon UI, use `unittests/browser-tests/embedded-uploads.cjs` with a real
+embedded daemon fixture; see [`docs/WEB_UI.md`](../../docs/WEB_UI.md#tests).
+`RestApiStaticIntegrationTest` verifies all 759 safe aliases and original bytes
+in both embedded and development-root modes.
 
 The native test renders all 253 flags and menu icons at 1x/1.5x/2x/3x/4x,
 checks 1.5x high-quality shrinking from 2x, exact source selection, transparent

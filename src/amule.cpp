@@ -127,6 +127,8 @@
 #include "ThreadTasks.h"
 #include "ThreadScheduler.h"     // Needed for CThreadScheduler, the pinhole renewal task
 #include "UploadQueue.h"         // Needed for CUploadQueue
+#include "DownloadQueue.h"
+#include "updownclient.h"
 #include "PartFileWriteThread.h" // Needed for CPartFileWriteThread
 #include "PartFileHashThread.h"  // Needed for CPartFileHashThread
 #include "PartMetWriter.h"       // Needed for CPartMetWriter
@@ -316,6 +318,25 @@ void CamuleApp::EnableIP2Country(bool startup, bool showProgress)
 	if (thePrefs::IsGeoIPEnabled()) {
 		if (!m_IP2Country) {
 			m_IP2Country = new CIP2Country(thePrefs::GetConfigDir());
+			m_IP2Country->SetActivityRebuilder([this] {
+				CClientRefList uploads;
+				if (uploadqueue) {
+					wxMutexLocker lock(uploadqueue->GetUploadingListLock());
+					uploads = uploadqueue->GetUploadingList();
+				}
+				for (const auto &client : uploads) {
+					client.GetClient()->UpdateCountryActivity();
+				}
+				if (downloadqueue) {
+					std::vector<CPartFile *> files;
+					downloadqueue->CopyFileList(files, false);
+					for (const auto file : files) {
+						for (const auto &client : file->GetDownloadingSources()) {
+							client.GetClient()->UpdateCountryActivity();
+						}
+					}
+				}
+			});
 #ifndef AMULE_DAEMON
 			// Monolithic amule surfaces manual-update ("Update now") failures
 			// as a prefs-dialog popup; the daemon has no dialog and only logs.

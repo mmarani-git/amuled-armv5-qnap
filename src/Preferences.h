@@ -954,6 +954,8 @@ public:
 	};
 
 	static bool IsGeoIPEnabled() { return s_GeoIPEnabled; }
+	static uint32 GetGeoIPCacheTTLSeconds() { return s_GeoIPCacheTTLSeconds; }
+	static uint32 GetGeoIPCacheMaxEntries() { return s_GeoIPCacheMaxEntries; }
 	static void SetGeoIPEnabled(bool v) { s_GeoIPEnabled = v; }
 	static GeoIPSource GetGeoIPSource();
 	static void SetGeoIPSource(GeoIPSource v);
@@ -1319,6 +1321,8 @@ protected:
 
 	// GeoIP / IP2Country
 	static bool s_GeoIPEnabled;
+	static uint32 s_GeoIPCacheTTLSeconds;
+	static uint32 s_GeoIPCacheMaxEntries;
 	static bool s_GeoIPSupported; // runtime capability, not persisted (defaults true)
 	// Runtime-only live status mirrored from the daemon (not persisted).
 	static bool s_GeoIPStatusLoaded;

@@ -127,10 +127,15 @@ class Fixture:
             shutil.rmtree(self.root)
         for d in ('Incoming', 'Temp'):
             (self.root / d).mkdir(parents=True)
+        if self.args.geoip_country:
+            from GeoIPFixture import country_database
+            (self.root / 'geoip.mmdb').write_bytes(country_database(self.args.geoip_country))
         webroot = None if self.args.embedded else str(REPO / 'webui') if self.args.no_podman else WEBROOT
         write_amule_conf(
             self.root, self.ec_port, Port=self.peer_port, UDPPort=self.udp_port, ConnectToKad=0,
-            ConnectToED2K=1, FilterLanIPs=0, MaxUpload=0, sections={'ExternalConnect': {
+            ConnectToED2K=1, FilterLanIPs=0, MaxUpload=0,
+            GeoIPEnabled=int(bool(self.args.geoip_country)), GeoIPAutoUpdate=0,
+            sections={'ExternalConnect': {
                 'AcceptExternalConnections': 1, 'ECAddress': '127.0.0.1', 'ECPort': self.ec_port,
                 'ECPassword': hashlib.md5(EC_PASSWORD.encode()).hexdigest(),
                 'RestApiEnabled': 1, 'RestApiAddress': '127.0.0.1', 'RestApiPort': self.rest,
@@ -228,6 +233,8 @@ def main():
     parser.add_argument('--no-podman', metavar='BINARY')
     parser.add_argument('--embedded', action='store_true',
                         help='serve the UI embedded in the binary instead of RestApiWebRoot')
+    parser.add_argument('--geoip-country', choices=('IT', 'DE', 'US'),
+                        help='install a synthetic test MMDB resolving every IPv4 to this country')
     args = parser.parse_args()
     fixture = Fixture(args)
 
@@ -237,7 +244,7 @@ def main():
     try:
         fixture.prepare()
         fixture.start()
-        print(f'READY http://127.0.0.1:{fixture.rest}/ password: {EC_PASSWORD} (commands: stop, start, quit)',
+        print(f'READY http://127.0.0.1:{fixture.rest}/ (commands: stop, start, quit)',
               flush=True)
         for line in sys.stdin:
             command = line.strip()

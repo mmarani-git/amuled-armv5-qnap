@@ -167,12 +167,16 @@ Part files in the download queue (at most 200, completed ones excluded): hash, n
 Control one download. \fBcancel\fR deletes the partial download and its part files.
 .TP
 .B GET /uploads
-The clients currently uploading (at most 100): the file, upload rate and bytes sent. No client identity is exposed.
+The clients currently uploading (at most 100, within the response budget): the file, upload rate, bytes sent, and a \fBclient\fR object with process\-local string ID, peer name, software/version, IPv4/IPv6 address, advertised port and lowercase country code (empty if unknown). Peer name/software are capped at 256 characters. \fBgeoip_source\fR identifies the loaded provider, or is empty when unavailable. Authentication is required; these details are not public assets.
+.PP
+The Uploads web view places a static country flag beside the file name; clicking it shows or hides client details in a full\-width row underneath. Unknown countries use the bundled unknown flag. Downloads are unchanged. Country indicates estimated IP location, not nationality.
+.PP
+GeoIP uses a disk\-backed memory mapping, not a full heap copy; accessed pages still occupy reclaimable RAM. The shared country cache uses a fixed TTL and least\-recently\-used eviction. Set \fBGeoIPCacheTTLSeconds=3600\fR and \fBGeoIPCacheMaxEntries=500\fR in \fB[eMule]\fR to change the defaults, then restart. Both accept integers from 0 to 2147483647; zero disables result caching, not lookup. Invalid values are logged and use defaults. An IP's cached result is removed when its last active upload or download transfer ends. Existing rendered API responses may remain cached for about one second.
 .TP
 .B POST /search\fR, \fBGET /search\fR, \fBDELETE /search
 One API\-owned search at a time: start it with \fB{"q":"..."}\fR plus optional \fBnetwork\fR (kad, global, local), \fBtype\fR, \fBmin_size\fR, \fBmax_size\fR and \fBmin_sources\fR; read its results in pages with \fBoffset\fR and \fBlimit\fR; stop and free it.
 .PP
-The same port serves a browser UI made of plain static files (HTML, JavaScript modules and CSS; no server\-side rendering): \fBGET /\fR and \fB/index.html\fR return the page, \fBGET /ui/<path>\fR its other files. They need no token and carry restrictive security headers (a Content\-Security\-Policy that allows only same\-origin scripts and styles, \fBnosniff\fR and others). The files are the \fIwebui/\fR directory of the source tree, compressed into the \fBamuled\fR binary at build time and served gzipped when the client accepts it, with an \fBETag\fR and \fBCache\-Control: no\-cache\fR. Up to 16 connections are served at once.
+The same port serves a browser UI made of plain static files (HTML, JavaScript modules and CSS; no server\-side rendering): \fBGET /\fR and \fB/index.html\fR return the page, \fBGET /ui/<path>\fR its other files. They need no token and carry restrictive security headers (a Content\-Security\-Policy that allows only same\-origin scripts and styles, \fBnosniff\fR and others). The files come from \fIwebui/\fR and the existing desktop PNG flag artwork under \fIsrc/icons/flags/\fR. They are compressed into \fBamuled\fR at build time and served gzipped when accepted, with an \fBETag\fR and \fBCache\-Control: no\-cache\fR. Flag URLs use \fB/ui/flags/it.png\fR, \fBit\-2x.png\fR and \fBit\-3x.png\fR naming. Up to 16 connections are served at once.
 .PP
 The API has no TLS: keep the default loopback address and use an SSH tunnel or a reverse proxy for remote access. The full reference is in \fIREST_API.md\fR in the documentation directory.
 .SH REPORTING BUGS

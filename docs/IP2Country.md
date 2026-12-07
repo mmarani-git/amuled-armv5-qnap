@@ -222,6 +222,48 @@ the previous month's URL before giving up. The retry is logged at
 info level so you can see it happened.
 
 
+## Country-result cache and memory
+
+The daemon/core shares one IP-to-country result cache between its consumers,
+including EC and the embedded Uploads web view. Configure these `amule.conf`
+settings in `[eMule]`, then restart:
+
+```ini
+GeoIPCacheTTLSeconds=3600
+GeoIPCacheMaxEntries=500
+```
+
+Both accept whole integers from 0 to 2147483647. Invalid settings are logged
+and use the default. Zero for either setting disables result caching, not
+GeoIP lookups. Entries expire a fixed interval after resolution; a hit updates
+least-recently-used order but does not extend the TTL. Capacity eviction can
+remove even an active peer's result. Unknown-country results are cached too.
+IPv4-mapped addresses share their IPv4 entry; IPv6 addresses have distinct keys.
+
+When the last active upload or download transfer for an IP ends, its cached
+result is removed immediately. Other active peers or the opposite transfer
+direction on the same IP prevent premature removal. Activity bookkeeping is
+separate from cached results and follows active clients/IPs, not all known
+clients or shared files. Other consumers can resolve an IP again later.
+Database replacement and enabling/disabling GeoIP invalidate country results.
+
+The MMDB stays on disk and is opened using `MMDB_MODE_MMAP`; it is not copied
+wholesale into a heap allocation. Accessed pages still become resident in RAM
+and can incur disk page faults on cold lookups. Those read-only file-backed
+pages are reclaimable by the OS. The cache's entry limit does not cap total
+GeoIP resident memory, nor does QEMU timing predict performance on the NAS.
+
+An isolated native 64-bit release check measured about 131 KiB of allocator
+storage for 500 results, plus 73 KiB for 500 active clients on distinct IPs.
+After releasing them all, both entry counts were zero; reusable hash buckets
+retained about 18 KiB. These are host allocator measurements, not ARM estimates.
+A synthetic 32 MiB MMDB mapping had about 4 MiB resident after open/validation
+and remained at that level after lookups and peer churn. Its deliberately tiny
+lookup tree does not predict the working set of a real country database.
+On the shared host, first rendered upload requests took about 4.5 ms without
+GeoIP and 8.1 ms with it; cached-response medians were 2.2 and 4.2 ms.
+These noisy local HTTP timings include scheduling and are not NAS benchmarks.
+
 ## Diagnostics
 
 If the feature is enabled but flags don't appear:
@@ -251,8 +293,8 @@ indicates the file is missing, unreadable, or not a valid `.mmdb`.
 
 ## Editing amule.conf directly (advanced)
 
-The IP2Country panel covers every supported configuration; the keys
-below are documented for completeness only. They live in `[eMule]`:
+The IP2Country panel covers provider settings; cache settings are config-only.
+These keys live in `[eMule]`:
 
 | Key                       | Values                                  |
 |---------------------------|-----------------------------------------|
@@ -261,6 +303,8 @@ below are documented for completeness only. They live in `[eMule]`:
 | `GeoIPMaxMindLicense`     | Free-form string (MaxMind License Key)  |
 | `GeoIPCustomUrl`          | Any URL                                 |
 | `GeoIPAutoUpdate`         | `1` / `0`                               |
+| `GeoIPCacheTTLSeconds`    | `0` to `2147483647`; default `3600`     |
+| `GeoIPCacheMaxEntries`    | `0` to `2147483647`; default `500`      |
 
 The legacy `GeoLiteCountryUpdateUrl` key is read once on first 3.0.x
 launch and migrated into `GeoIPCustomUrl` + `GeoIPSource=custom`, then

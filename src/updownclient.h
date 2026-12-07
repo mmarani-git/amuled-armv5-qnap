@@ -302,6 +302,7 @@ public:
 	// regardless of the resolver gate. Monolithic amule resolves locally; the remote GUI gets
 	// these over EC.
 	const wxString &GetCountryCode() const { return m_countryCode; }
+	void UpdateCountryActivity();
 	bool IsCountryFromCore() const { return m_countryFromCore; }
 	void SetCountryCode(const wxString &code)
 	{

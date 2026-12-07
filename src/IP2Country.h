@@ -31,9 +31,9 @@
 
 #include "Types.h" // Needed for uint8, uint16 and uint32
 #include "geoip/UpdateSchedule.h"
+#include "geoip/CountryCache.h"
 
 #include <functional>
-#include <unordered_map>
 
 #include <wx/string.h>
 
@@ -57,7 +57,7 @@ public:
 	// Same, from the numeric IP the callers already hold, and memoised.
 	//
 	// The returned reference is valid until the next call on this object, or any
-	// Enable()/Disable(): the cache is cleared wholesale on overflow and on either of those.
+	// Enable()/Disable(), expiration or eviction.
 	// Copy it if you need it to outlive the call, and in particular do not pass two of these
 	// into one expression.
 	//
@@ -69,6 +69,10 @@ public:
 	// Keyed on the numeric IP so the caller need not format a string first; the string is only
 	// built on a miss.
 	const wxString &GetCountryCode(uint32 ip);
+	const wxString &GetCountryCode(const CNetworkAddress &ip);
+
+	void UpdateClientActivity(uint32 client, const CNetworkAddress &address, bool active);
+	void SetActivityRebuilder(std::function<void()> rebuild) { m_rebuildActivity = std::move(rebuild); }
 
 	void Enable(bool showProgress);
 	void Disable();
@@ -111,14 +115,12 @@ private:
 	// headless daemon is the worst case without it -- entries resolved while GeoIP was off
 	// would stay empty forever, with no repaint to force a re-read and nobody watching.
 	void InvalidateCountryCache();
+	void RebuildCountryActivity();
 
-	// Numeric IP -> ISO code. Bounded, because peers churn and an unbounded map on a long-lived
-	// daemon would grow without limit. On overflow the whole map is dropped rather than
-	// evicting cleverly: a rebuild costs one lookup per live peer, which is what a single poll
-	// cost before this existed. Not synchronised: like the rest of this class it is touched
-	// from the main thread only.
-	std::unordered_map<uint32, wxString> m_countryCache;
-	static const size_t kMaxCountryCacheEntries = 8192;
+	CCountryCache m_countryCache;
+	CCountryActivity m_countryActivity;
+	wxString m_uncachedCode;
+	std::function<void()> m_rebuildActivity;
 
 	CMaxMindDBDatabase *m_db;
 	CGeoIPUpdateSchedule m_updateSchedule;

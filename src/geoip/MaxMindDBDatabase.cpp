@@ -135,8 +135,14 @@ wxString CMaxMindDBDatabase::GetCountryCode(const wxString &ip) const
 	MMDB_entry_data_s entry_data;
 	int status = MMDB_get_value(&result.entry, &entry_data, "country", "iso_code", NULL);
 	if (status != MMDB_SUCCESS || !entry_data.has_data || entry_data.type != MMDB_DATA_TYPE_UTF8_STRING ||
-		entry_data.data_size == 0) {
+		entry_data.data_size != 2) {
 		return wxEmptyString;
+	}
+	for (unsigned i = 0; i < 2; ++i) {
+		const char c = entry_data.utf8_string[i];
+		if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) {
+			return wxEmptyString;
+		}
 	}
 
 	// utf8_string is NOT NUL-terminated; data_size is the byte length.

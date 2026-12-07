@@ -21,6 +21,7 @@ from AllSearchIntegrationTest import (C, EC, exact, free_ports, integer, retry_p
                                       running_daemon, tag)
 from CancelCompletedIntegrationTest import DONE_DATA, md4, part_met
 from DaemonConfig import EC_PASSWORD, daemon_env, write_amule_conf
+from GeoIPFixture import country_database
 from RestApiSkeletonIntegrationTest import basic, raw, request, wait_listening
 from ShareWatcherMoveIntegrationTest import wait_shared
 from UploadSlotScopeIntegrationTest import OP_ACCEPTUPLOADREQ, Peer
@@ -465,7 +466,8 @@ def case_uploads(binary, root):
         file_hash = wait_shared(proc, ec, ['shared.bin'], 60)['shared.bin']
 
         code, body, response = api.get('/uploads')
-        assert code == 200 and body == {'uploads': [], 'count': 0, 'truncated': False}, body
+        assert code == 200 and body == {
+            'uploads': [], 'count': 0, 'truncated': False, 'geoip_source': ''}, body
         assert response.getheader('Content-Type') == 'application/json'
         check_error(api.get('/uploads?x=1'), 400)
 
@@ -476,18 +478,72 @@ def case_uploads(binary, root):
             code, body, response = api.get('/uploads')
             assert code == 200 and body['count'] == 1 and body['truncated'] is False, body
             (item,) = body['uploads']
-            assert set(item) == {'hash', 'name', 'upload_rate', 'session_uploaded'}, item
+            assert set(item) == {'hash', 'name', 'upload_rate', 'session_uploaded', 'client'}, item
             assert item['hash'] == file_hash.hex() and item['name'] == 'shared.bin', item
             assert type(item['upload_rate']) is int and type(item['session_uploaded']) is int
-            text = json.dumps(body)
-            for secret in ('identity-canary', '127.0.0.2', 'regression'):
-                assert secret not in text, 'client identity leaked into /uploads'
+            client = item['client']
+            assert set(client) == {'id', 'name', 'software', 'address', 'port', 'country'}, client
+            assert client['id'].isdigit() and client['name'] == 'identity-canary', client
+            assert client['address'] == '127.0.0.2' and client['port'] > 0, client
+            assert client['country'] == '' and isinstance(client['software'], str), client
+            check_error(api.get('/uploads', token=False), 401)
             code, stats, _ = api.get('/stats')
             assert stats['active_uploads'] >= 1, stats
         finally:
             peer.close()
         wait_until(lambda: api.get('/uploads')[1]['count'] == 0, 'the uploader to leave', timeout=30,
                    interval=1.1)
+
+
+def case_upload_country(binary, root):
+    root.mkdir()
+    for directory in ('Incoming', 'Temp'):
+        (root / directory).mkdir()
+    (root / 'Incoming' / 'shared.bin').write_bytes(bytes(range(256)) * 4096)
+    database = root / 'geoip.mmdb'
+    database.write_bytes(country_database())
+    ec_port, peer_port, rest_port = free_ports(3, peer_index=1)
+    write_conf(root, ec_port, peer_port, rest_port, UDPEnable=0, FilterLanIPs=0,
+               MaxUpload=0, Address='127.0.0.1', GeoIPEnabled=1, GeoIPAutoUpdate=0,
+               GeoIPCacheTTLSeconds=3600, GeoIPCacheMaxEntries=500)
+    with running_daemon(binary, root, (ec_port, peer_port), env=daemon_env(root)) as (proc, ec):
+        wait_listening(rest_port, proc)
+        api = Api(rest_port)
+        file_hash = wait_shared(proc, ec, ['shared.bin'], 60)['shared.bin']
+        peers = []
+        try:
+            for name in ('country-one', 'country-two'):
+                peer = Peer('127.0.0.2', '127.0.0.1', peer_port, name, file_hash)
+                peers.append(peer)
+                assert peer.wait_for(OP_ACCEPTUPLOADREQ, 15), name
+            time.sleep(1.1)
+            body = api.get('/uploads')[1]
+            if not body['geoip_source']:
+                print('GeoIP unsupported by this build; enabled-country checks skipped')
+                return
+            assert len(body['uploads']) == 2, body
+            ids = {item['client']['id'] for item in body['uploads']}
+            assert len(ids) == 2, body
+            assert all(item['client']['country'] == 'it' for item in body['uploads']), body
+            # Modify this disposable, same-size fixture in place to expose result-cache hits.
+            with database.open('r+b') as fixture:
+                fixture.write(country_database('DE'))
+            peers.pop().close()
+            wait_until(lambda: api.get('/uploads')[1]['count'] == 1, 'one same-IP peer to leave',
+                       interval=1.1)
+            assert api.get('/uploads')[1]['uploads'][0]['client']['country'] == 'it'
+            peers.pop().close()
+            wait_until(lambda: api.get('/uploads')[1]['count'] == 0, 'last same-IP peer to leave',
+                       interval=1.1)
+            peer = Peer('127.0.0.2', '127.0.0.1', peer_port, 'country-new', file_hash)
+            peers.append(peer)
+            assert peer.wait_for(OP_ACCEPTUPLOADREQ, 15)
+            time.sleep(1.1)
+            body = api.get('/uploads')[1]
+            assert body['uploads'][0]['client']['country'] == 'de', body
+        finally:
+            for peer in peers:
+                peer.close()
 
 
 def case_login(binary, root):
@@ -559,6 +615,7 @@ def run(binary):
         case_downloads(binary, root / 'downloads')
         case_search(binary, root / 'search')
         case_uploads(binary, root / 'uploads')
+        case_upload_country(binary, root / 'upload-country')
         case_login(binary, root / 'login')
     print('REST API endpoint integration checks passed')
 

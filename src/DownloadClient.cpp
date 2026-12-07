@@ -624,6 +624,7 @@ void CUpDownClient::SetDownloadState(uint8 byNewState)
 			// per-socket state to clear.
 		}
 		m_nDownloadState = byNewState;
+		UpdateCountryActivity();
 		if (GetDownloadState() == DS_DOWNLOADING) {
 			if (IsEmuleClient()) {
 				SetRemoteQueueFull(false);

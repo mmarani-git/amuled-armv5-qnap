@@ -618,6 +618,7 @@ public:
 	void AddDownloadingSource(CUpDownClient *client);
 
 	void RemoveDownloadingSource(CUpDownClient *client);
+	const CClientRefList &GetDownloadingSources() const { return m_downloadingSourcesList; }
 	void SetStatus(uint8 in);
 	void StopPausedFile();
 

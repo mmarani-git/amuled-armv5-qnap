@@ -290,6 +290,42 @@ test enabled both eD2k and Kad, with eD2k reporting LowID and Kad firewalled.
 
 ### Experimental App Center package
 
+The 0.3.0 build enables GeoIP for upload country flags in the embedded web UI.
+It statically links a private libmaxminddb; no QNAP system library is installed
+or replaced. Country artwork is embedded from the same PNGs as the desktop GUI.
+The MMDB dataset is not bundled. At runtime, `geoip.mmdb` is disk-backed mmap
+(resident pages remain reclaimable), with a configurable 3600-second/500-IP LRU
+result cache; see [IP2Country.md](../../docs/IP2Country.md).
+
+Build the private dependency from the upstream 1.14.1 release archive, SHA-256
+`ca5c87d41339f8bc4daabb53e8a9356b3c995f2d2419b85d7bff823b2ecc252d`:
+
+```sh
+sh packaging/ts212/build-maxminddb.sh /path/to/qnap/sysroot \
+  /path/to/libmaxminddb-1.14.1 /path/to/new/maxminddb-build
+```
+
+Mount `maxminddb-build/stage/target/maxminddb` as `/maxminddb` in the daemon's
+existing cross-build container and configure with:
+
+```sh
+-DENABLE_IP2COUNTRY=ON \
+-DMAXMINDDB_INCLUDE_DIR=/maxminddb/include \
+-DMAXMINDDB_LIB=/maxminddb/lib/libmaxminddb.a
+```
+
+Use one low-priority build job on a shared host. Audit the resulting daemon's
+ELF attributes, dynamic dependency closure and GLIBC requirements; run the ARM
+artifact under `qemu-arm -cpu arm926` with the QNAP sysroot and private runtimes.
+Run native REST/cache integration checks and the embedded-UI Playwright test
+before packaging. QEMU correctness is not a native-NAS latency/RSS measurement.
+The QPKG now includes project/artwork notices and the Apache-2.0 license.
+
+The installer still refuses in-place upgrades. Do not silently uninstall or
+overwrite an existing installation. Preserve the completed QPKG and report its
+absolute path if the existing installation or unavailable NAS access prevents
+safe deployment.
+
 The experimental 0.2.0 package supports fresh installation and reinstall
 after removal, but refuses in-place upgrades. It reuses retained state and
 selects an unused service UID/GID on a fresh install. Its installer and

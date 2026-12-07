@@ -43,6 +43,7 @@
 
 #include "NetworkFunctions.h" // Uint32toStringIP
 #include "geoip/MaxMindDBDatabase.h"
+#include "GetTickCount.h"
 
 static uint64_t ScheduleNow()
 {
@@ -50,7 +51,9 @@ static uint64_t ScheduleNow()
 }
 
 CIP2Country::CIP2Country(const wxString &configDir)
-: m_db(new CMaxMindDBDatabase())
+: m_countryCache(thePrefs::GetGeoIPCacheMaxEntries(),
+	  static_cast<uint64>(thePrefs::GetGeoIPCacheTTLSeconds()) * 1000)
+, m_db(new CMaxMindDBDatabase())
 , m_updateSchedule(ScheduleNow())
 , m_TriedPreviousMonth(false)
 , m_ManualUpdate(false)
@@ -107,6 +110,7 @@ void CIP2Country::Enable(bool showProgress)
 	if (thePrefs::GetGeoIPLoadedSource().IsEmpty()) {
 		thePrefs::SetGeoIPLoadedSource(thePrefs::GetGeoIPSource());
 	}
+	RebuildCountryActivity();
 }
 
 void CIP2Country::Update(bool manualUpdate, bool showProgress)
@@ -126,6 +130,7 @@ void CIP2Country::Update(bool manualUpdate, bool showProgress)
 
 void CIP2Country::Process()
 {
+	m_countryCache.Prune(GetTickCount64());
 	if (m_updateSchedule.IsDue(ScheduleNow(),
 		    thePrefs::IsGeoIPEnabled(),
 		    thePrefs::IsGeoIPAutoUpdate(),
@@ -180,6 +185,7 @@ void CIP2Country::StartDownload(int monthOffset)
 void CIP2Country::Disable()
 {
 	InvalidateCountryCache();
+	m_countryActivity.Clear();
 	if (m_db) {
 		m_db->Close();
 	}
@@ -224,6 +230,7 @@ void CIP2Country::DownloadFinished(uint32 result)
 		}
 
 		InvalidateCountryCache();
+		RebuildCountryActivity();
 		const wxString msg = CFormat(_("Successfully updated %s")) % m_DataBaseName;
 		AddLogLineN(msg);
 		m_lastResult = msg;
@@ -273,35 +280,50 @@ CIP2Country::~CIP2Country()
 
 wxString CIP2Country::GetCountryCode(const wxString &ip)
 {
-	if (!IsEnabled()) {
-		return wxEmptyString;
-	}
-	return m_db->GetCountryCode(ip);
+	return GetCountryCode(CNetworkAddress::FromString(std::string(ip.utf8_str())));
 }
 
 const wxString &CIP2Country::GetCountryCode(uint32 ip)
 {
+	return GetCountryCode(CNetworkAddress::FromIPv4NetworkOrderOrAbsent(ip));
+}
+
+const wxString &CIP2Country::GetCountryCode(const CNetworkAddress &ip)
+{
 	static const wxString empty;
-	if (!IsEnabled()) {
-		// Not cached: a disabled resolver has no answer to memoise, and caching the empty
-		// string here would need the enable path to invalidate anyway. Cheap enough --
-		// IsEnabled() is two pointer reads.
+	const auto key = ip.Unmapped();
+	if (!IsEnabled() || key.IsAbsent() || key.IsUnspecified()) {
 		return empty;
 	}
-	const std::unordered_map<uint32, wxString>::const_iterator it = m_countryCache.find(ip);
-	if (it != m_countryCache.end()) {
-		return it->second;
+	const auto now = GetTickCount64();
+	if (const auto cached = m_countryCache.Lookup(key, now)) {
+		return *cached;
 	}
-	if (m_countryCache.size() >= kMaxCountryCacheEntries) {
-		m_countryCache.clear();
+	m_uncachedCode = m_db->GetCountryCode(key.ToWxString());
+	if (!m_countryCache.Enabled()) {
+		return m_uncachedCode;
 	}
-	// Only now is the string form needed; Uint32toStringIP allocates.
-	return m_countryCache.emplace(ip, m_db->GetCountryCode(Uint32toStringIP(ip))).first->second;
+	m_countryCache.Remember(key, m_uncachedCode, now);
+	return *m_countryCache.Lookup(key, now);
 }
 
 void CIP2Country::InvalidateCountryCache()
 {
-	m_countryCache.clear();
+	m_countryCache.Clear();
+}
+
+void CIP2Country::UpdateClientActivity(uint32 client, const CNetworkAddress &address, bool active)
+{
+	if (IsEnabled() && m_countryCache.Enabled()) {
+		m_countryActivity.Update(client, address, active, m_countryCache);
+	}
+}
+
+void CIP2Country::RebuildCountryActivity()
+{
+	if (m_countryCache.Enabled() && m_rebuildActivity) {
+		m_rebuildActivity();
+	}
 }
 
 void CIP2Country::NotifyUpdateFailed(const wxString &msg)
@@ -316,6 +338,7 @@ void CIP2Country::NotifyUpdateFailed(const wxString &msg)
 #include "IP2Country.h"
 
 CIP2Country::CIP2Country(const wxString &)
+: m_countryCache(0, 0)
 {
 	m_db = NULL;
 }
@@ -324,8 +347,15 @@ CIP2Country::~CIP2Country() {}
 void CIP2Country::Enable(bool) {}
 void CIP2Country::Disable() {}
 void CIP2Country::InvalidateCountryCache() {}
+void CIP2Country::RebuildCountryActivity() {}
+void CIP2Country::UpdateClientActivity(uint32, const CNetworkAddress &, bool) {}
 
 const wxString &CIP2Country::GetCountryCode(uint32)
+{
+	static const wxString empty;
+	return empty;
+}
+const wxString &CIP2Country::GetCountryCode(const CNetworkAddress &)
 {
 	static const wxString empty;
 	return empty;

@@ -27,7 +27,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-mkdir -p "$stage/qdk" "$stage/project/shared" "$stage/project/icons" "$stage/project/arm-x19/bin" \
+mkdir -p "$stage/qdk" "$stage/project/shared/licenses" "$stage/project/icons" "$stage/project/arm-x19/bin" \
 	"$stage/project/arm-x19/lib" "$stage/project/arm-x19/certs"
 cp -a "$qdk/." "$stage/qdk/"
 python3 "$source_dir/patch-qdk.py" "$stage/qdk"
@@ -37,6 +37,10 @@ cp "$source_dir/setup-state.py" "$stage/project/shared/"
 cp "$source_dir/check-ec.py" "$stage/project/shared/"
 cp "$source_dir/../../../org.amule.aMule.png" "$stage/project/icons/aMuleTS212.png"
 cp "$source_dir/../../../org.amule.aMule.png" "$stage/project/icons/aMuleTS212_80.png"
+cp "$source_dir/../../../LICENSE.md" "$source_dir/../../../docs/THIRDPARTY.md" \
+	"$stage/project/shared/licenses/"
+cp "$source_dir/../../../src/webapi/static/js/vendor/htm.LICENSE" \
+	"$stage/project/shared/licenses/Apache-2.0.txt"
 chmod 755 "$stage/project/shared/amuled-ts212.sh"
 cp "$bundle/bin/amuled" "$stage/project/arm-x19/bin/"
 cp "$bundle/lib/libstdc++.so.6" "$bundle/lib/libatomic.so.1" "$stage/project/arm-x19/lib/"

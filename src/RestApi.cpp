@@ -1019,7 +1019,8 @@ private:
 		std::string body;
 		std::string etag;
 		std::string mime;
-		if (m_state->webRoot.empty()) {
+		// Flags always come from the exact embedded inventory, including in development mode.
+		if (m_state->webRoot.empty() || rel.substr(0, 6) == "flags/") {
 			const WebUi::Asset *asset = FindAsset(rel);
 			if (!asset) {
 				return Reply(404, ErrorBody("not found"), m_keepAlive, headers);

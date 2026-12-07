@@ -90,6 +90,7 @@ void CUpDownClient::SetUploadState(uint8 eNewState)
 			ResetDisplayUploadRate();
 		}
 		m_nUploadState = eNewState;
+		UpdateCountryActivity();
 		if (changedActivity && m_uploadingfile) {
 			Notify_SharedFilesUpdateItem(m_uploadingfile);
 		}

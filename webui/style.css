@@ -396,6 +396,46 @@ table.grid {
 	white-space: nowrap;
 }
 
+.upload-file {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-width: 0;
+}
+
+.upload-file .ellipsis {
+	min-width: 0;
+}
+
+.upload-disclosure {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	flex: none;
+	white-space: nowrap;
+}
+
+.upload-flag {
+	flex: none;
+}
+
+.upload-client {
+	display: grid;
+	grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+	gap: 0.4rem 1rem;
+	margin: 0.5rem 0;
+	text-align: left;
+}
+
+.upload-client dt {
+	color: var(--muted);
+}
+
+.upload-client dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
 .downloads td[data-label="Progress"] {
 	min-width: 9rem;
 }
@@ -527,6 +567,29 @@ td .actions {
 
 	.pair select {
 		width: 5.5rem;
+	}
+
+	.upload-file {
+		flex: 1;
+		justify-content: flex-end;
+	}
+
+	.uploads .upload-detail td {
+		display: block;
+		text-align: left;
+	}
+
+	.uploads .upload-detail td::before {
+		content: none;
+	}
+
+	.upload-client {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.2rem;
+	}
+
+	.upload-client dd {
+		margin-bottom: 0.5rem;
 	}
 }
 

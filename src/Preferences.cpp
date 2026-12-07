@@ -29,6 +29,7 @@
 #include "ECClientPassword.h"
 #include "libs/ec/cpp/ECSRPConfig.h"
 #include "ServerListSources.h"
+#include "geoip/CacheSettings.h"
 #include <wx/file.h>
 
 #include <protocol/ed2k/Constants.h>
@@ -306,6 +307,8 @@ bool CPreferences::s_KadBuddyPointerEnabled;
 wxArrayString CPreferences::s_serverListURLs;
 wxString CPreferences::s_KadURL;
 bool CPreferences::s_GeoIPEnabled;
+uint32 CPreferences::s_GeoIPCacheTTLSeconds;
+uint32 CPreferences::s_GeoIPCacheMaxEntries;
 bool CPreferences::s_GeoIPSupported = true;
 bool CPreferences::s_GeoIPStatusLoaded = false;
 bool CPreferences::s_GeoIPStatusDownloading = false;
@@ -715,6 +718,26 @@ template <class TYPE> Cfg_Base *MkCfg_Int(const wxString &keyname, TYPE &value, 
 {
 	return new Cfg_Int<TYPE>(keyname, value, defaultVal);
 }
+
+class Cfg_GeoIPCacheSetting : public Cfg_Int<uint32>
+{
+public:
+	Cfg_GeoIPCacheSetting(const wxString &key, uint32 &value, int defaultValue)
+	: Cfg_Int<uint32>(key, value, defaultValue)
+	{
+	}
+
+	void LoadFromFile(wxConfigBase *cfg) override
+	{
+		wxString text;
+		m_real_value = m_default;
+		if (cfg->Read(GetKey(), &text) &&
+			!GeoIPCacheSettings::Parse(std::string(text.utf8_str()), m_real_value)) {
+			AddLogLineN(CFormat("Invalid %s; using default %u.") % GetKey() % m_default);
+		}
+		m_temp_value = static_cast<int>(m_real_value);
+	}
+};
 
 /** Sleep policy with migration from the original checkbox and downgrade compatibility. */
 class Cfg_SleepMode : public Cfg_Int<int>
@@ -1601,6 +1624,12 @@ void CPreferences::BuildItemList(const wxString &appdir)
 	// default; MaxMind needs only the License Key (license-key URL form, no Account ID
 	// required); Custom is a user-supplied URL (escape hatch).
 	s_MiscList.push_back(new Cfg_Str("/eMule/GeoIPSource", s_GeoIPSource, "dbip"));
+	s_MiscList.push_back(new Cfg_GeoIPCacheSetting("/eMule/GeoIPCacheTTLSeconds",
+		s_GeoIPCacheTTLSeconds,
+		GeoIPCacheSettings::kDefaultTTLSeconds));
+	s_MiscList.push_back(new Cfg_GeoIPCacheSetting("/eMule/GeoIPCacheMaxEntries",
+		s_GeoIPCacheMaxEntries,
+		GeoIPCacheSettings::kDefaultMaxEntries));
 	s_MiscList.push_back(new Cfg_Str("/eMule/GeoIPLoadedSource", s_GeoIPLoadedSource, ""));
 	s_MiscList.push_back(new Cfg_Str("/eMule/GeoIPMaxMindLicense", s_GeoIPMaxMindLicense, ""));
 	s_MiscList.push_back(new Cfg_Str("/eMule/GeoIPCustomUrl", s_GeoIPCustomUrl, ""));

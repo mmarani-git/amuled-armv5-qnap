@@ -4,7 +4,8 @@ A small browser UI built into `amuled`. It is plain static files (HTML, CSS and 
 modules): no server-side rendering, no framework, no build step, no third-party code and no
 external fonts or images. The daemon serves it on the same port as the [REST API](REST_API.md)
 and the browser does all the work, so there is no CORS and nothing to install on the client.
-The whole UI is about 50 KB (about 18 KB gzipped) and is compiled into the `amuled` binary.
+The UI modules and styles are compiled into the `amuled` binary together with 759 existing
+flag PNGs (253 flags at three densities, 380120 source bytes). No artwork download is needed.
 
 It needs the REST API to be enabled (`RestApiEnabled=1` and an EC password, see
 [REST_API.md](REST_API.md)). English only.
@@ -40,7 +41,13 @@ untrusted origin.)
   asks for confirmation in an in-page dialog because it deletes the partial data.** When the
   daemon caps the list a notice shows how many are hidden.
 * **Uploads** (`#/uploads`): the number of active uploads and the file, rate and session total
-  of each.
+  of each. The flag/Details button beside a file opens a full-width row with the peer name,
+  client software/version, address and port, rate and uploaded session bytes. Press Enter or
+  Space to toggle it; expansion and keyboard focus follow that peer/file across refreshes and
+  reordering, even when several peers download the same file. Flags estimate the IP's location,
+  not a person's nationality. Unknown/disabled/unavailable GeoIP uses the unknown flag; the
+  text button remains usable if images fail. Loaded-provider attribution appears below the
+  table (including DB-IP/CC BY 4.0 links when applicable).
 * **Search** (`#/search`): search text, network (Kad, eD2k global, eD2k local), file type,
   minimum and maximum size (KB, MB or GB; the minimum may not exceed the maximum) and minimum
   sources. The last form values are remembered for the tab (not the token). A running search is
@@ -79,7 +86,7 @@ The server caches each answer for one second, so polling faster would not help.
 ## Limits
 
 The UI shows what the API offers: at most 200 downloads, 100 uploads and 5000 search results.
-It has no server, shared-file, client-identity, BitTorrent or statistics views, and no way to set
+It has no server, shared-file, general client-list, BitTorrent or statistics views, and no way to set
 priorities, categories or preferences. One search at a time is owned by the API.
 
 ## Developing the UI
@@ -91,6 +98,16 @@ daemon, set `RestApiWebRoot=/path/to/webui` in `[ExternalConnect]` (see
 `scripts/`). Code must stay compatible with the daemon's CSP (`default-src 'none'; script-src
 'self'; style-src 'self'; ...`): no inline script, style or event handlers, no `eval`, no other
 origin. Data is put into the page only with `textContent`/attributes, never `innerHTML`.
+
+The embedding step reads `src/icons/flags/` directly, without copying artwork or depending on
+GUI bitmap code. `/ui/flags/it.png`, `it-2x.png` and `it-3x.png` serve the unchanged bytes from
+`it.png`, `it@2x.png` and `it@3x.png`; these safe aliases do not relax asset path validation.
+Only that exact embedded flag inventory is served in the `flags/` namespace, even with
+`RestApiWebRoot`; arbitrary files in a development root's `flags/` directory are not served.
+All other development assets still come exclusively from the development root. Adding or
+removing a flag regenerates the embedded manifest; the 256 KiB **per-file** limit still applies.
+See [artwork provenance and notices](../src/icons/ARTWORK.md); distributions retain
+[`THIRDPARTY.md`](THIRDPARTY.md).
 
 Files: `index.html`, `style.css`, `app.js` (bootstrap, router, session), `api.js` (fetch wrapper:
 token, timeouts, error classes, `Retry-After`), `format.js`, `poller.js` (visibility-aware,
@@ -116,7 +133,36 @@ python3 scripts/webui-dev-fixture.py        # type "stop" / "start" / "quit" on 
   with a mock `fetch` and fake timers: `node --test 'unittests/webui/*.test.mjs'`, or the CTest
   `WebUiUnitTest` (registered when `node` is found).
 * `RestApiStaticIntegrationTest` checks that every file under `webui/` is served correctly,
-  embedded and from `RestApiWebRoot`.
+  embedded and from `RestApiWebRoot`, plus every flag alias against the checked-in PNG bytes,
+  MIME, gzip/identity, ETags, HEAD, conditional requests and strict development-root handling.
+* Embedded uploads in **Playwright**, against a real daemon (not the separate `src/webapi`
+  UI): install `playwright` and its Chromium runtime in an external tools directory if missing
+  (`npm install --prefix <tools> playwright`, `<tools>/node_modules/.bin/playwright install chromium`).
+  Start an isolated fixture with an active loopback peer:
+
+  ```sh
+  python3 scripts/webui-dev-fixture.py --embedded --root .webui-browser-fixture \
+    --no-podman /path/to/build/src/amuled
+  ```
+
+  Or omit `--no-podman` to use the documented build-host container. Add
+  `--geoip-country IT` for a tiny deterministic offline MMDB (never for production).
+  Run promptly after `READY`: the fixture's idle upload peer eventually times out;
+  its `stop`/`start` commands reconnect it. Then run:
+
+  ```sh
+  NODE_PATH=<tools>/node_modules AMULE_EMBEDDED_URL=http://127.0.0.1:14714 \
+    node unittests/browser-tests/embedded-uploads.cjs
+  ```
+
+  The test requires the current modules embedded in the binary, logs in with `regression`
+  (`AMULE_EMBEDDED_PASSWORD` overrides it), checks the real authenticated uploads and PNG
+  server (`AMULE_EMBEDDED_COUNTRY=it` additionally asserts a deterministic local MMDB result),
+  then varies only API responses for known/unknown locations, same-file peers,
+  reorder/removal, escaping and image failure. It checks keyboard/ARIA, focus/state,
+  responsive details and real loaded PNGs at 1x/2x/3x. `AMULE_BROWSER_EXECUTABLE` selects an
+  existing Linux Chromium; `PLAYWRIGHT_BROWSERS_PATH` selects an external Playwright runtime.
+  `AMULE_BROWSER_OUTPUT` optionally saves screenshots. Stop the fixture with `quit`.
 * End to end in a real headless browser: `node scripts/webui-e2e.mjs`. It starts the fixture,
   drives Chrome or Edge through `puppeteer-core` (install it with `npm install puppeteer-core`
   in a scratch directory and pass `--modules <dir>/node_modules`), checks login, status bar,

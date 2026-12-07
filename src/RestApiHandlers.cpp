@@ -21,6 +21,7 @@
 #include "DownloadCommand.h"
 #include "DownloadQueue.h"
 #include "KnownFile.h"
+#include "IP2Country.h"
 #include "PartFile.h"
 #include "Preferences.h"
 #include "SearchFile.h"
@@ -397,6 +398,11 @@ Response UploadsList(const Request &req)
 		wxString name;
 		std::uint64_t rate;
 		std::uint64_t sessionUp;
+		std::uint32_t clientId;
+		wxString peerName;
+		wxString software;
+		CNetworkAddress address;
+		std::uint16_t port;
 	};
 	std::vector<Item> items;
 	std::size_t count = 0;
@@ -420,7 +426,12 @@ Response UploadsList(const Request &req)
 			items.push_back({ file->GetFileHash(),
 				file->GetFileName().GetPrintable(),
 				client.GetUploadDatarate(),
-				raw->GetSessionUp() });
+				raw->GetSessionUp(),
+				raw->ECID(),
+				raw->GetUserName().Left(256),
+				raw->GetClientVerString().Left(256),
+				raw->GetUserAddress(),
+				raw->GetUserPort() });
 		}
 	}
 	RestJson::Writer w;
@@ -429,20 +440,43 @@ Response UploadsList(const Request &req)
 	w.BeginArray();
 	std::size_t listed = 0;
 	for (const auto &item : items) {
-		if (w.Str().size() >= kBodyBudget) {
+		const auto address = item.address.Unmapped();
+		std::string country;
+		if (auto resolver = theApp->GetIP2Country()) {
+			country = ToUtf8(resolver->GetCountryCode(address));
+		}
+		RestJson::Writer row;
+		row.BeginObject();
+		row.Field("hash", HashHex(item.hash));
+		row.Field("name", ToUtf8(item.name));
+		row.Field("upload_rate", item.rate);
+		row.Field("session_uploaded", item.sessionUp);
+		row.Key("client");
+		row.BeginObject();
+		row.Field("id", std::to_string(item.clientId));
+		row.Field("name", ToUtf8(item.peerName));
+		row.Field("software", ToUtf8(item.software));
+		row.Field("address", address.IsAbsent() ? std::string() : address.ToString());
+		row.Field("port", item.port);
+		row.Field("country", country);
+		row.EndObject();
+		row.EndObject();
+		if (w.Str().size() + row.Str().size() + 1 >= kBodyBudget) {
 			break;
 		}
 		++listed;
-		w.BeginObject();
-		w.Field("hash", HashHex(item.hash));
-		w.Field("name", ToUtf8(item.name));
-		w.Field("upload_rate", item.rate);
-		w.Field("session_uploaded", item.sessionUp);
-		w.EndObject();
+		w.Object(row);
 	}
 	w.EndArray();
 	w.Field("count", count);
 	w.FieldBool("truncated", count > listed);
+	const auto resolver = theApp->GetIP2Country();
+	std::string source;
+	if (resolver && resolver->IsEnabled()) {
+		const auto &loaded = thePrefs::GetGeoIPLoadedSource();
+		source = loaded == "dbip" ? "dbip" : loaded == "maxmind" ? "maxmind" : "custom";
+	}
+	w.Field("geoip_source", source);
 	w.EndObject();
 	return { 200, w.Take() };
 }

@@ -10,6 +10,33 @@ This file reproduces the copyright notice and license terms for each, as
 required by their respective binary-distribution clauses. aMule's
 own code is under GPLv2-or-later — see [LICENSE.md](../LICENSE.md).
 
+## libmaxminddb (TS-212 GeoIP build)
+
+The TS-212 0.3.0 daemon statically links the private ARMv5 build of
+[libmaxminddb](https://github.com/maxmind/libmaxminddb), version 1.14.1.
+Release archive SHA-256:
+`ca5c87d41339f8bc4daabb53e8a9356b3c995f2d2419b85d7bff823b2ecc252d`.
+The library sources are unmodified. License: Apache-2.0; the full license text
+is also in [`htm.LICENSE`](../src/webapi/static/js/vendor/htm.LICENSE) and is
+shipped in the QPKG as `licenses/Apache-2.0.txt`. Upstream's notice follows:
+
+> Copyright 2013-2026 MaxMind, Inc.
+>
+> Licensed under the Apache License, Version 2.0 (the "License");
+> you may not use this file except in compliance with the License.
+> You may obtain a copy of the License at
+>
+>     http://www.apache.org/licenses/LICENSE-2.0
+>
+> Unless required by applicable law or agreed to in writing, software
+> distributed under the License is distributed on an "AS IS" BASIS,
+> WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+> See the License for the specific language governing permissions and
+> limitations under the License.
+
+The MMDB dataset is separate and is not included in the QPKG. Its provider's
+license and attribution requirements apply independently.
+
 ## picojson
 
 JSON parser used by `libwebcommon` (the REST API + SSE auth surface

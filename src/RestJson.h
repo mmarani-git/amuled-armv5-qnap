@@ -152,6 +152,13 @@ public:
 		m_comma = true;
 	}
 
+	void Object(const Writer &object)
+	{
+		Separate();
+		m_out += object.Str();
+		m_comma = true;
+	}
+
 	void Field(std::string_view key, std::string_view v)
 	{
 		Key(key);

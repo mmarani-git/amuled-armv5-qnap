@@ -6,8 +6,8 @@ and it allocates and binds nothing unless it is enabled. EC, `amulegui`, `amulec
 and `amuleapi` are unaffected. Polling only: there are no streams or callbacks.
 
 What it deliberately does not offer: shared-file listings, the waiting-client list,
-client identities, servers, BitTorrent, the statistics tree, per-file source lists
-or part maps. Use EC for those.
+general client listings, servers, BitTorrent, the statistics tree, per-file source
+lists or part maps. Use EC for those. Client details are exposed only for active uploads.
 
 ## Enabling it
 
@@ -160,11 +160,32 @@ unknown hash; `409` finished, or (for `cancel`) hashing/completing; `400` bad ha
 ### `GET /uploads`
 Only the clients that currently hold an upload slot:
 ```
-{"count":1,"truncated":false,"uploads":[{"hash":"…","name":"…",
-  "upload_rate":N,"session_uploaded":N}]}
+{"count":1,"truncated":false,"geoip_source":"dbip",
+ "uploads":[{"hash":"…","name":"…","upload_rate":N,"session_uploaded":N,
+  "client":{"id":"123","name":"…","software":"aMule …","address":"192.0.2.1",
+    "port":4662,"country":"it"}}]}
 ```
-`hash`/`name` are the file being uploaded. No client address, name or software is
-exposed. `count` is the real number of uploaders; at most 100 are listed.
+`hash`/`name` are the file being uploaded. `count` is the real number of
+uploaders; at most 100 are listed, within the roughly 40 KiB body budget.
+`client.id` is an opaque decimal string identifying a client within this daemon
+process, not a persistent identity; combine it with the file hash to key a UI row.
+Peer name and software/version are limited to 256 characters each. `address`
+is IPv4 or IPv6 text (empty when unavailable); `port` is the advertised peer
+port, or zero when unknown. No reverse-DNS lookup is performed.
+
+`country` is a lowercase country code or empty when unknown, disabled, or
+unsupported by the build. It estimates the IP's location, not nationality.
+`geoip_source` identifies the loaded database provider (`dbip`, `maxmind`,
+`custom`, or empty when unavailable); custom-provider attribution remains the
+operator's responsibility. The UI serves existing desktop PNG flags as static
+resources under `/ui/flags/`, not inside this JSON.
+
+Lookups reuse the shared configurable country cache: by default a fixed
+3600-second TTL, 500 IPs, LRU eviction. The final active upload **or download**
+transfer ending for an IP erases its country entry immediately; multiple
+clients/directions sharing the IP keep it until the last transfer ends.
+Rendered HTTP snapshots retain their ordinary one-second cache lifetime.
+See [IP2Country.md](IP2Country.md) for settings and mmap memory behavior.
 
 ### Search
 One search at a time is owned by the API.
@@ -209,7 +230,7 @@ Nothing here iterates the shared files or the waiting-client list.
 |---|---|---|
 | `/stats` | global counters | O(1) |
 | `/downloads` | download queue, O(1) getters per part file | O(queue), 200 items |
-| `/uploads` | uploading list under its lock | O(upload slots), 100 items |
+| `/uploads` | uploading list under its lock; country lookup after unlocking | O(upload slots), 100 items; bounded result cache |
 | `GET /search` | one page of the result vector | O(limit) |
 | `POST /search` | the core's search start | as EC |
 | `POST /downloads` | open search results, queue, shared hash map | O(results in open searches, at most 5000 each) |

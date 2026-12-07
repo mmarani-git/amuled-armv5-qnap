@@ -17,6 +17,7 @@ from DaemonConfig import daemon_env
 from RestApiSkeletonIntegrationTest import PASSWORD, raw, request, wait_listening, write_conf
 
 WEBUI = Path(__file__).resolve().parents[2] / 'webui'
+FLAGS = WEBUI.parent / 'src' / 'icons' / 'flags'
 SECURITY = {
     'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' "
                                "data:; connect-src 'self'; base-uri 'none'; form-action 'none'; "
@@ -126,6 +127,42 @@ def check_embedded_files(port):
     assert response.status == 200 and body == index
 
 
+def check_flags(port):
+    sources = sorted(FLAGS.glob('*.png'))
+    assert len(sources) == 759
+    for path in sources:
+        url = '/ui/flags/' + path.name.replace('@', '-')
+        original = path.read_bytes()
+        response, body = request(port, 'GET', url, {'Accept-Encoding': 'gzip'})
+        assert response.status == 200, (url, response.status)
+        assert response.getheader('Content-Type') == 'image/png', url
+        assert response.getheader('Content-Encoding') == 'gzip', url
+        assert gzip.decompress(body) == original, url
+        check_security(response)
+        gz_tag = response.getheader('ETag')
+        response, body = request(port, 'GET', url)
+        assert response.status == 200 and body == original, url
+        assert response.getheader('Content-Encoding') is None
+        id_tag = response.getheader('ETag')
+        assert re.fullmatch(r'"[0-9a-f]{16}"', id_tag), (url, id_tag)
+        assert gz_tag == id_tag[:-1] + '-gzip"'
+        if path.stem in ('it', 'it@2x', 'it@3x', 'unknown', 'unknown@2x', 'unknown@3x'):
+            for encoding, tag in (('identity', id_tag), ('gzip', gz_tag)):
+                response, body = request(port, 'GET', url, {
+                    'Accept-Encoding': encoding, 'If-None-Match': tag})
+                assert response.status == 304 and body == b'', url
+                check_security(response)
+                response, body = request(port, 'HEAD', url, {'Accept-Encoding': encoding})
+                assert response.status == 200 and body == b'', url
+                assert response.getheader('ETag') == tag
+                assert int(response.getheader('Content-Length')) > 0
+    for name in ('it@2x.png', 'it%402x.png', 'it-4x.png', 'IT.png', 'zz.png',
+                 'it.svg', 'invented.png', 'it-2x.png/extra', '../flags/it.png'):
+        out = raw(port, (f'GET /ui/flags/{name} HTTP/1.1\r\nHost: x\r\n'
+                         'Connection: close\r\n\r\n').encode())
+        assert out.split(b' ', 2)[1] in (b'400', b'404'), (name, out[:80])
+
+
 def check_index_is_clean():
     parser = IndexParser()
     parser.feed((WEBUI / 'index.html').read_text())
@@ -223,6 +260,7 @@ def case_embedded(binary, root):
         assert re.search(r'REST API serves the embedded web UI \(\d+ files, version [0-9a-f]{16}\)', log), log
         check_index_is_clean()
         check_embedded_files(rest_port)
+        check_flags(rest_port)
         check_errors(rest_port)
         check_connection_cap(rest_port)
         print(f'idle RSS with REST API and embedded assets: {rss_kib(proc.pid)} KiB')
@@ -235,6 +273,9 @@ def case_dev_override(binary, root):
     (web / 'index.html').write_text('<!DOCTYPE html><title>dev</title>')
     (web / 'app.js').write_text('// dev app\n')
     (web / 'views' / 'extra.js').write_text('// extra\n')
+    (web / 'flags').mkdir()
+    (web / 'flags' / 'it.png').write_text('must not override embedded artwork')
+    (web / 'flags' / 'invented.png').write_text('not in the embedded inventory')
     (web / 'big.js').write_bytes(b'x' * (256 * 1024 + 1))
     (web / 'ok.js').write_bytes(b'y' * (256 * 1024))
     outside = root / 'outside'
@@ -251,6 +292,7 @@ def case_dev_override(binary, root):
         wait_listening(rest_port, proc)
         log = (root / 'logfile').read_text(errors='replace')
         assert 'WARNING: the REST API serves the web UI from the directory' in log, log
+        check_flags(rest_port)
         response, body = request(rest_port, 'GET', '/ui/app.js', {'Accept-Encoding': 'gzip'})
         assert response.status == 200 and body == b'// dev app\n'
         assert response.getheader('Content-Type') == 'text/javascript; charset=utf-8'
@@ -283,7 +325,7 @@ def case_dev_override(binary, root):
 
 
 def run(binary):
-    with tempfile.TemporaryDirectory(prefix='amule-rest-static-') as temp:
+    with tempfile.TemporaryDirectory(prefix='amule-rest-static-', dir=Path.cwd()) as temp:
         root = Path(temp)
         case_embedded(binary, root / 'embedded')
         case_dev_override(binary, root / 'dev')

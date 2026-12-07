@@ -65,6 +65,7 @@
 #include "ClientCreditsList.h" // Needed for CClientCreditsList
 #include "Server.h"            // Needed for CServer
 #include "Preferences.h"       // Needed for CPreferences
+#include "IP2Country.h"
 #include "MemFile.h"           // Needed for CMemFile
 #include "Packet.h"            // Needed for CPacket
 #include "Friend.h"            // Needed for CFriend
@@ -347,6 +348,9 @@ void CUpDownClient::Init()
 
 CUpDownClient::~CUpDownClient()
 {
+	if (theApp->GetIP2Country()) {
+		theApp->GetIP2Country()->UpdateClientActivity(ECID(), CNetworkAddress::Absent(), false);
+	}
 #ifdef __DEBUG__
 	if (!connection_reason.IsEmpty()) {
 		AddDebugLogLineN(logClient,
@@ -464,6 +468,8 @@ void CUpDownClient::Safe_Delete()
 	}
 
 	m_clientState = CS_DYING;
+
+	UpdateCountryActivity();
 
 	// Make sure client doesn't get deleted until this method is finished
 	CClientRef ref(CCLIENTREF(this, "CUpDownClient::Safe_Delete reflocker"));
@@ -4135,9 +4141,20 @@ void CUpDownClient::SetUserAddress(const CNetworkAddress &address)
 	m_userAddress = key;
 	m_connectAddress = key;
 	m_FullUserIP = key.ToIPv4NetworkOrderOrZero();
+	UpdateCountryActivity();
 	// Here as well as in SetUserHash(): a hello sets the hash first and the address
 	// last, so this is the point at which an inbound client knows both.
 	AdoptProvisionalChatSession();
+}
+
+void CUpDownClient::UpdateCountryActivity()
+{
+	if (auto resolver = theApp->GetIP2Country()) {
+		resolver->UpdateClientActivity(ECID(),
+			GetUserAddress(),
+			m_clientState != CS_DYING &&
+				(GetUploadState() == US_UPLOADING || GetDownloadState() == DS_DOWNLOADING));
+	}
 }
 
 /**
