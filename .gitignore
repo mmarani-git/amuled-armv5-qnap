@@ -57,3 +57,5 @@ __pycache__/
 
 # Temporary catalog regeneration files left after a crash
 /po/.update-po.*/
+
+.idea/
