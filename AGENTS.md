@@ -72,7 +72,5 @@ ctest --test-dir build --output-on-failure -R 'RestApi|IndexedLoad|TimingDiagnos
 
 ## Known issues
 
-- `EC_OP_GET_UPDATE` with a detail level other than `INC_UPDATE` aborts the daemon (needs an
-  authenticated EC client); not fixed.
 - The REST API has no server-side logout (tokens expire after one hour), and `DELETE /search`
   both stops and clears the search.
