@@ -1,16 +1,12 @@
-# aMule for ARM V5
-This is a porting of amule for the ARM V5 architecture.
-I did it to let amule run on my old QNap TS-212 NAS.
-The daemon has no GUI of its own. Control it with `amulegui` over EC, or with the
-built-in web UI described below.
+# LightMule
+This is a porting of amule optimized for memory usage on very limited devices. I started it to have a version that can manage my 2TB, 13k files archive on my old QNAP TS-212 NAS (256MB RAM total, Marvell 1.6GHz,ARM V5 architecture). Memory footprint is around 90-110MB under these circumstances.
 
-This repo was forked from [amule](https://github.com/amule-project/amule) at commit f8b9e90b782110fcdfc7310c3ff317e5481ec0c0 (after v3.2.0 but before v3.3.0)
+This repo was forked from [amule](https://github.com/amule-project/amule) at commit f8b9e90b782110fcdfc7310c3ff317e5481ec0c0 (after v3.2.0 but before v3.3.0).
 
-The 0.2.0 installer supports a fresh
-installation or reinstall after removal; in-place upgrades are not supported.
+LightMule can build a QPKG package. The installer supports a fresh installation or reinstall after removal; in-place upgrades are not supported.
+It can be built for the ARMv5 architecture.
 
 ## Embedded REST API and web UI
-
 `amuled` has an opt-in, lightweight HTTP layer built in (no separate process, off by
 default). It exists because EC's full update (`EC_OP_GET_UPDATE`) builds state for every
 shared file, which makes a small NAS swap heavily. The embedded API never iterates shared
@@ -35,12 +31,7 @@ It needs an EC password, and log in with that password. There is no TLS: keep th
 loopback address and use an SSH tunnel or a TLS reverse proxy, or accept that the password and
 token cross your LAN in clear text. EC and `amulegui` keep working unchanged.
 
-Also in this fork: a Kad crash fix (a keyword entry whose publishers had all expired was saved
-and then aborted the daemon on the next start) and `--diagnostic-timing`, an opt-in switch for
-metadata-only timing logs of startup and EC requests.
-
 ## Build from source
-
 Install the prerequisites in [the upstream build guide](docs/INSTALL.md).
 For a native daemon-only build, from the repository root:
 
@@ -124,7 +115,9 @@ executables under `/mnt/HDA_ROOT/.qpkg/aMuleTS212`, control state under
 `/mnt/HDA_ROOT/.config/aMuleTS212-runtime`, and downloads on the data volume.
 The package uses a private CA bundle that must be kept current.
 
-## Remote GUI and password
+## EC and amulegui
+EC and amulegui are still part of the project, although this fork was created exactly to get rid of them, due to the
+inefficiency of certain EC operations. 
 
 EC (External Connections) is aMule's remote-control protocol. Use an
 `amulegui` built from a compatible revision; the 3.2.0 release does not support
