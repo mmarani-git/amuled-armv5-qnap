@@ -41,12 +41,38 @@ cmake -S . -B build -DBUILD_MONOLITHIC=OFF -DBUILD_DAEMON=ON \
 cmake --build build --target amuled
 ```
 
-This builds for the machine running the compiler, **not** necessarily for the
-NAS. The experimental TS-212 cross-build uses ARMv5TE soft-float, a QNAP
-glibc 2.5 sysroot and separately built target dependencies. A modern compiler
-with its default sysroot produces an incompatible binary. There is currently
-no verified one-command clean build of the complete ARM dependency stack; see
-[the target build notes](packaging/ts212/README.md) for experiments and checks.
+This builds for the machine running the compiler, **not** necessarily for the NAS.
+
+### QNAP TS-212 ARMv5 cross-build
+
+The NAS daemon is cross-compiled in a Podman container, using a modern ARM
+compiler, the QNAP glibc 2.5 sysroot and separately built ARM dependencies.
+The toolchain selects ARMv5TE and soft-float; a modern compiler's default
+sysroot produces an incompatible binary. The script below reproduces the
+daemon build configuration, including GeoIP, but **does not build the
+dependency stack**. It requires the prepared dependency tree described in
+[the target build notes](packaging/ts212/README.md), Podman, `nice`, `ionice`,
+and the build-host image. There is no verified one-command build from scratch.
+The [dependency preparation guide](packaging/ts212/DEPENDENCIES.md) records
+the inputs and build stages for Linux and Windows with WSL 2.
+
+```sh
+nice -n 19 ionice -c 3 podman build -t amuled-ts212-buildhost \
+  -f packaging/ts212/Containerfile .
+sh packaging/ts212/build-amuled.sh \
+  "$HOME/amuled-ts212-build" "$HOME/amuled-ts212-build/daemon-build"
+```
+
+The first argument is the prepared dependency root, with the directory layout
+listed in [the build notes](packaging/ts212/README.md); the second is a new or
+empty output directory. Re-run the command to rebuild using the same inputs.
+It uses one low-priority build job without network access and produces
+`daemon-build/src/amuled`. To select another prebuilt image, set
+`TS212_BUILD_IMAGE`. Replacing dependencies in place or changing the image
+requires a fresh build directory. This builds only the executable, not the
+private runtime libraries, CA bundle, QPKG, or deployment; audit the ELF and
+dependency closure before installing it. The legacy NAS runtime has an
+unresolved year-2038 limitation.
 
 ### Windows x64 remote GUI
 

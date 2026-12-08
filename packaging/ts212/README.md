@@ -1,5 +1,35 @@
 # TS-212 build-host experiment
 
+## Building the ARM daemon with prepared dependencies
+
+`build-amuled.sh DEPENDENCY_ROOT BUILD_DIRECTORY` configures and builds the
+GeoIP-enabled ARM daemon in an isolated Podman container. The output directory
+must be new or empty, or previously initialized by this script with the same
+source and dependency paths. Re-run it for incremental builds; use a fresh
+directory after changing the dependency stack or build-host image. The script
+does not create that stack. It expects these paths relative to `DEPENDENCY_ROOT`:
+
+For source pins, build stages and Linux/Windows host guidance, see
+[DEPENDENCIES.md](DEPENDENCIES.md).
+
+- `qnap-sdk-extract/opt/cross-project/arm/marvell/arm-none-linux-gnueabi/libc`
+- `libstdcxx-threaded-v3/stage/usr`, `libatomic-arm-build-v2/.libs`, `nas-abi`
+  (including the NAS-compatible `libgcc_s.so.1`)
+- `wx-arm-build-v4/stage/target`, `cryptopp-target`
+- `zlib-arm-build`, `zlib-source/zlib-1.4`
+- `curl-arm-build-v2`, `curl-source/curl-8.23.0`
+- `openssl-arm-build-v2/stage/target`, `pcre2-arm-build`, `boost-target-headers`
+- `maxminddb-arm-build/stage/target/maxminddb`
+
+These are prebuilt ARMv5TE-compatible dependencies and target headers, not
+the host distribution's default libraries. The sysroot and library setup,
+including the special C++ runtime, cannot be replaced with a stock ARM
+compiler's default sysroot. The experiments below describe their provenance
+and known limitations; some dependency preparation remains manual and is not
+a verified clean-room build. Preserve the prepared tree if repeat builds are
+needed. See the [root README](../../README.md#qnap-ts-212-armv5-cross-build)
+for the commands, output, and deployment caveats.
+
 The following commands prepare a **build host**, not an installable NAS
 package. They do not install or run anything on the NAS. Run them from the
 repository root, and keep the build output outside the checkout:
