@@ -1145,6 +1145,11 @@ msgid "Fatal Error: Failed to create Poll Timer"
 msgstr ""
 
 #: src/amule-remote-gui.cpp
+#, c-format
+msgid "Invalid timeout setting %s in remote.conf; using the default."
+msgstr ""
+
+#: src/amule-remote-gui.cpp
 msgid "Going to event loop..."
 msgstr ""
 
@@ -2693,6 +2698,10 @@ msgstr ""
 
 #: src/ExternalConn.cpp
 msgid "Version check is not available on this daemon."
+msgstr ""
+
+#: src/ExternalConn.cpp
+msgid "GET_UPDATE requires incremental detail."
 msgstr ""
 
 #: src/ExternalConn.cpp
@@ -7605,6 +7614,53 @@ msgstr ""
 
 #: src/PrefsUnifiedDlg.cpp
 msgid "Choose a folder remote clients may use"
+msgstr ""
+
+#: src/RestApi.cpp
+msgid "REST API not started: the external connection (EC) password is empty. Set a password first; the API never runs unauthenticated."
+msgstr ""
+
+#: src/RestApi.cpp
+msgid "REST API not started: the external connection password verifier is invalid."
+msgstr ""
+
+#: src/RestApi.cpp
+#, c-format
+msgid "REST API not started: invalid port %u."
+msgstr ""
+
+#: src/RestApi.cpp
+#, c-format
+msgid "REST API not started: '%s' is not a valid IP address."
+msgstr ""
+
+#: src/RestApi.cpp
+#, c-format
+msgid "WARNING: the REST API serves the web UI from the directory '%s' (RestApiWebRoot, for development) instead of the embedded files."
+msgstr ""
+
+#: src/RestApi.cpp
+#, c-format
+msgid "RestApiWebRoot '%s' is not a usable directory; serving the embedded web UI."
+msgstr ""
+
+#: src/RestApi.cpp
+#, c-format
+msgid "REST API not started: cannot listen on %s:%u (%s)."
+msgstr ""
+
+#: src/RestApi.cpp
+#, c-format
+msgid "REST API listening on %s:%u."
+msgstr ""
+
+#: src/RestApi.cpp
+#, c-format
+msgid "REST API serves the embedded web UI (%u files, version %s)."
+msgstr ""
+
+#: src/RestApi.cpp
+msgid "WARNING: the REST API is not bound to a loopback address and has no TLS; credentials and tokens cross the network in clear text."
 msgstr ""
 
 #: src/SearchDlg.cpp

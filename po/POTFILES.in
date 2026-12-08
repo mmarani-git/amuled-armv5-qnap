@@ -86,6 +86,7 @@ src/PeerCapabilities.h
 src/Preferences.cpp
 src/BandwidthLimitSlider.h
 src/PrefsUnifiedDlg.cpp
+src/RestApi.cpp
 src/SearchDlg.cpp
 src/SearchMetadataPanel.cpp
 src/SearchList.cpp

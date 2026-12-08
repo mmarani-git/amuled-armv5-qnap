@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
-"POT-Creation-Date: 2026-11-16 12:10+0100\n"
+"POT-Creation-Date: 2026-12-08 10:56+0000\n"
 "PO-Revision-Date: 2026-11-17 22:57+0000\n"
 "Last-Translator: Kisnov <kisnov@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Catalan <https://hosted.weblate.org/projects/amule/application-man-pages/ca/>\n"
@@ -904,6 +904,11 @@ msgstr "[B<-p> I<E<lt>pathE<gt>>]"
 
 #. type: Plain text
 #: amuled.1.in
+msgid "Write opt-in DEBUG timing records to the logfile for startup phases and External Connections. Records contain operation codes and timing metadata, not EC packet contents or credentials. Read-event queue delay is reported only at 10 ms or more; response send timing measures the send call, not delivery to the client.  Logging adds overhead and is enabled only for this run. The daemon cannot determine whether a remote GUI's reply watchdog fired.  EC states are 0 (initial), 1 (challenge sent), 2 (authenticated), and 3 (authentication failed). A transport close does not identify whether the peer closed deliberately or the network failed. Locally initiated protocol closes include a reason when known.  When the cached response path is invoked inside request processing, the prepared record has B<cached=1> and B<reply=-1>; the earlier send-call record names the intended response opcode. The processing time includes the cached send call."
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
 msgid "Forks to background."
 msgstr "Bifurca en segon pla."
 
@@ -956,6 +961,157 @@ msgstr "METADADES MULTIMÈDIA"
 msgid "B<amuled> runs its bundled B<amule-media-probe> helper on each received file to extract the length, bitrate and codec tags it then publishes to the network. The helper must sit next to the B<amuled> executable. This is on by default (B<Enabled=1> under B<[MediaMetadata]> in I<amule.conf>); set B<Enabled=0> there and restart to turn it off."
 msgstr "B<amuled> executa el programa auxiliar inclòs B<amule-media-probe> sobre cada fitxer rebut per extreure'n la durada, la taxa de bits i les etiquetes de còdec que després publica a la xarxa. El programa auxiliar ha d'estar al costat de l'executable B<amuled>. Està activat de manera predeterminada (B<Enabled=1> a la secció B<[MediaMetadata]> del fitxer I<amule.conf>); definiu-hi B<Enabled=0> i reinicieu per desactivar-ho."
 
+#. type: SH
+#: amuled.1.in
+#, no-wrap
+msgid "REST API"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "B<amuled> can serve a small HTTP/JSON API, polled by clients, without the cost of an EC update; its cost does not depend on the number of shared files. It is off by default; nothing is allocated or bound unless enabled. Configure it in I<amule.conf> under B<[ExternalConnect]> and restart:"
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<RestApiEnabled>=0"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "Set to 1 to enable the API. It refuses to start while the EC password is empty."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<RestApiAddress>=127.0.0.1"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "IP address to listen on (a literal address, not a host name). There is no TLS: a non-loopback address is logged as a warning."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<RestApiPort>=4714"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "TCP port to listen on. If it cannot be bound, an error is logged and the daemon keeps running."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<RestApiWebRoot>="
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "Development only. When set to an existing directory, the web UI is read from there on every request instead of from the files embedded in the daemon; a warning is logged. Empty (the default) serves the embedded UI."
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "Authentication reuses the EC password. B<POST /login> with HTTP Basic credentials (any user name, the EC password) or a JSON body B<{\"password\":\"...\"}> (or B<{\"password_md5\":\"E<lt>32 hexE<gt>\"}>, the digest EC clients already store; it is as sensitive as the password) returns B<{\"token\":\"...\",\"expires_in\":3600}>. The password is verified once, on a short-lived dedicated thread, one login at a time (another gets 503 with Retry-After); five failures per minute from one address are answered with 429. Every other request must send B<Authorization: Bearer E<lt>tokenE<gt>>; at most 8 tokens live for one hour each, and all are revoked when the EC password changes."
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "Endpoints (JSON; B<GET> bodies are cached for one second and carry an B<ETag> honoured through B<If-None-Match>):"
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<GET /stats>"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "Transfer rates, session and total bytes, active uploads."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<GET /downloads>"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "Part files in the download queue (at most 200, completed ones excluded): hash, name, size, completed size, speed, status, sources, priority."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<POST /downloads>"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "B<{\"hash\":\"E<lt>32 hexE<gt>\"}> adds a file from an open search result."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<POST /downloads/{hash}/pause>, B</resume>, B</cancel>"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "Control one download. B<cancel> deletes the partial download and its part files."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<GET /uploads>"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "The clients currently uploading (at most 100, within the response budget): the file, upload rate, bytes sent, and a B<client> object with process-local string ID, peer name, software/version, IPv4/IPv6 address, advertised port and lowercase country code (empty if unknown). Peer name/software are capped at 256 characters. B<geoip_source> identifies the loaded provider, or is empty when unavailable. Authentication is required; these details are not public assets."
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "The Uploads web view places a static country flag beside the file name; clicking it shows or hides client details in a full-width row underneath. Unknown countries use the bundled unknown flag. Downloads are unchanged. Country indicates estimated IP location, not nationality."
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "GeoIP uses a disk-backed memory mapping, not a full heap copy; accessed pages still occupy reclaimable RAM. The shared country cache uses a fixed TTL and least-recently-used eviction. Set B<GeoIPCacheTTLSeconds=3600> and B<GeoIPCacheMaxEntries=500> in B<[eMule]> to change the defaults, then restart. Both accept integers from 0 to 2147483647; zero disables result caching, not lookup. Invalid values are logged and use defaults. An IP's cached result is removed when its last active upload or download transfer ends. Existing rendered API responses may remain cached for about one second."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<POST /search>, B<GET /search>, B<DELETE /search>"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "One API-owned search at a time: start it with B<{\"q\":\"...\"}> plus optional B<network> (kad, global, local), B<type>, B<min_size>, B<max_size> and B<min_sources>; read its results in pages with B<offset> and B<limit>; stop and free it."
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "The same port serves a browser UI made of plain static files (HTML, JavaScript modules and CSS; no server-side rendering): B<GET /> and B</index.html> return the page, B<GET /ui/E<lt>pathE<gt>> its other files. They need no token and carry restrictive security headers (a Content-Security-Policy that allows only same-origin scripts and styles, B<nosniff> and others). The files come from I<webui/> and the existing desktop PNG flag artwork under I<src/icons/flags/>. They are compressed into B<amuled> at build time and served gzipped when accepted, with an B<ETag> and B<Cache-Control: no-cache>. Flag URLs use B</ui/flags/it.png>, B<it-2x.png> and B<it-3x.png> naming. Up to 16 connections are served at once."
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "The API has no TLS: keep the default loopback address and use an SSH tunnel or a reverse proxy for remote access. The full reference is in I<REST_API.md> in the documentation directory."
+msgstr ""
+
 #. type: TH
 #: amulegui.1.in
 #, no-wrap
@@ -1003,6 +1159,17 @@ msgstr "Habilita o inhabilita l'inici d'amulegui en iniciar la sessió i surt.  
 #: amulegui.1.in
 msgid "Sends an eD2k-link, or every link in an eMule collection file, to the connected core."
 msgstr "Envia un enllaç eD2k, o tots els enllaços d'un fitxer de col·lecció d'eMule, al nucli connectat."
+
+#. type: SS
+#: amulegui.1.in
+#, no-wrap
+msgid "EC timeouts"
+msgstr ""
+
+#. type: Plain text
+#: amulegui.1.in
+msgid "In the B<[EC]> section of I<remote.conf>, B<ConnectTimeoutSeconds> sets the timeout for initial connections and reconnects, and B<ReplyTimeoutSeconds> sets the timeout while requests are pending.  Defaults are 15 and 30 seconds, respectively.  Values must be positive whole seconds no greater than 2147483.  Invalid values are logged and use the corresponding default.  Restart amulegui after editing the configuration."
+msgstr ""
 
 #. type: TP
 #: amulegui.1.in
