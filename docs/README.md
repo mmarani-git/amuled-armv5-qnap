@@ -86,8 +86,7 @@ The connection timeout applies to initial connections and reconnects; the reply
 timeout applies while requests are pending. Defaults are 15 and 30 seconds,
 respectively. Values must be positive whole seconds no greater than 2147483.
 Invalid values produce a warning in the remote GUI log and use the relevant
-default. Restart `amulegui` after editing. Keep `remote.conf` private: it can
-contain a password credential.
+default. Restart `amulegui` after editing.
 
 ## Debug logging
 
