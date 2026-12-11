@@ -10,6 +10,8 @@
 #include "config.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,7 @@
 #include "SearchList.h"
 #include "SharedFileList.h"
 #include "Statistics.h"
+#include "UploadStatsJob.h"
 #include "UploadQueue.h"
 #include "updownclient.h"
 #include "kademlia/kademlia/Kademlia.h"
@@ -695,6 +698,106 @@ Response SearchStop(const Request &req)
 void ReleaseSearch()
 {
 	CloseOwnedSearch();
+}
+
+namespace
+{
+
+const char *UploadStatsStateName(UploadStats::State state)
+{
+	switch (state) {
+	case UploadStats::State::InProgress:
+		return "IN PROGRESS";
+	case UploadStats::State::Done:
+		return "DONE";
+	default:
+		return "NONE";
+	}
+}
+
+Response UploadStatsStatusResponse(unsigned status)
+{
+	const UploadStats::Status s = UploadStats::GetStatus();
+	RestJson::Writer w;
+	w.BeginObject();
+	w.Field("status", UploadStatsStateName(s.state));
+	auto time = [&w](std::string_view key, std::time_t t) {
+		w.Key(key);
+		if (t > 0) {
+			w.String(UploadStats::FormatUtc(t));
+		} else {
+			w.Null();
+		}
+	};
+	time("started_utc", s.started);
+	time("previous_started_utc", s.previousStarted);
+	w.Key("last_outcome");
+	if (s.lastOutcome.empty()) {
+		w.Null();
+	} else {
+		w.String(s.lastOutcome);
+	}
+	w.EndObject();
+	return { status, w.Take() };
+}
+
+} // namespace
+
+Response UploadStatsStatus(const Request &req)
+{
+	if (!req.body.empty() || !req.query.empty()) {
+		return Error(400, "this endpoint takes no parameters");
+	}
+	return UploadStatsStatusResponse(200);
+}
+
+Response UploadStatsGet(const Request &req)
+{
+	if (!req.body.empty() || !req.query.empty()) {
+		return Error(400, "this endpoint takes no parameters");
+	}
+	std::FILE *f = std::fopen(UploadStats::ResultPath().c_str(), "rb");
+	if (!f) {
+		return Error(404, "no upload stats available");
+	}
+	std::string body;
+	char buf[16384];
+	std::size_t n;
+	while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
+		if (body.size() + n > UploadStats::kMaxResultBytes) {
+			std::fclose(f);
+			return Error(500, "upload stats file too large");
+		}
+		body.append(buf, n);
+	}
+	const bool failed = std::ferror(f) != 0;
+	std::fclose(f);
+	if (failed) {
+		return Error(500, "cannot read the upload stats file");
+	}
+	return { 200, std::move(body) };
+}
+
+Response UploadStatsStart(const Request &req)
+{
+	if (!req.body.empty() || !req.query.empty()) {
+		return Error(400, "this command takes no parameters");
+	}
+	bool alreadyRunning = false;
+	if (!UploadStats::Start(alreadyRunning)) {
+		return alreadyRunning ? Error(409, "an upload stats calculation is already running")
+				      : Error(500, "cannot start the upload stats calculation");
+	}
+	return UploadStatsStatusResponse(202);
+}
+
+Response UploadStatsCancel(const Request &req)
+{
+	if (!req.body.empty() || !req.query.empty()) {
+		return Error(400, "this command takes no parameters");
+	}
+	UploadStats::CancelOrDelete();
+	return UploadStatsStatusResponse(200);
 }
 
 } // namespace RestApi

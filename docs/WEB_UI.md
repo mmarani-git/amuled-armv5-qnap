@@ -57,6 +57,15 @@ untrusted origin.)
   (`409`), not found (`404`, the search is gone) or the error. **Stop and clear** frees the search
   on the daemon. If a network is unavailable (for example Kad is not running) the daemon's
   message is shown.
+* **Upload stats** (`#/upload-stats`): all-time upload statistics of the shared files that have
+  uploaded at least one byte. Nothing is calculated until **Calculate upload stats** is pressed;
+  a spinner shows while the daemon works (the previous result stays visible). The start time of
+  the calculation behind the shown result is printed above the list. **Cancel** stops a running
+  calculation (the previous result is kept) or, after confirmation, deletes the stored result. A
+  calculation is stopped after 5 minutes. Each file is a card with its name, size, total
+  uploaded, requests, upload ratio (uploaded / size), accepted requests, last upload and shared
+  since (UTC). **Sort** (top right) picks any of these fields, ascending or descending; the default
+  is total uploaded, descending. Sizes use 1024-based B/KB/MB/GB/TB with two decimals.
 
 Navigation uses top tabs and hash routes, works with the keyboard, marks the current tab with
 `aria-current`, moves focus to the view heading on a change and announces action results in an
@@ -75,6 +84,8 @@ The daemon is meant to run on small machines, so the UI asks for as little as po
 | `GET /downloads` | every 3 s, only on the Downloads view |
 | `GET /uploads` | every 3 s, only on the Uploads view |
 | `GET /search` | every 2 s, only on the Search view and only while a search runs (one request when the view opens) |
+| `GET /upload-stats/status` | once when the Upload stats view opens, then every 3 s only while a calculation runs |
+| `GET /upload-stats` | on the Upload stats view, only when a new result exists (60 s timeout) |
 
 Nothing is requested while the tab is hidden (`document.visibilityState`); when it becomes visible
 again every active poll runs at once. A poll never starts while its previous request is still in
@@ -86,7 +97,7 @@ The server caches each answer for one second, so polling faster would not help.
 ## Limits
 
 The UI shows what the API offers: at most 200 downloads, 100 uploads and 5000 search results.
-It has no server, shared-file, general client-list, BitTorrent or statistics views, and no way to set
+Upload stats show at most what fits in 8 MiB. It has no server, live shared-file, general client-list, BitTorrent or statistics views, and no way to set
 priorities, categories or preferences. One search at a time is owned by the API.
 
 ## Developing the UI
@@ -129,7 +140,8 @@ python3 scripts/webui-dev-fixture.py        # type "stop" / "start" / "quit" on 
 
 ### Tests
 
-* Unit tests (Node's built-in runner, no packages) for `format.js`, `api.js` and `poller.js`
+* Unit tests (Node's built-in runner, no packages) for `format.js`, `api.js`, `poller.js` and
+  `upload-stats-sort.js`
   with a mock `fetch` and fake timers: `node --test 'unittests/webui/*.test.mjs'`, or the CTest
   `WebUiUnitTest` (registered when `node` is found).
 * `RestApiStaticIntegrationTest` checks that every file under `webui/` is served correctly,

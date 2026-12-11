@@ -1554,6 +1554,17 @@ const CKnownFile *CSharedFileList::GetFileByIndex(unsigned int index) const
 	return pos->second;
 }
 
+bool CSharedFileList::CopyFilesAfter(
+	const CMD4Hash &after, bool first, size_t max, std::vector<CKnownFile *> &out) const
+{
+	wxMutexLocker lock(list_mut);
+	auto pos = first ? m_Files_map.begin() : m_Files_map.upper_bound(after);
+	for (; pos != m_Files_map.end() && max > 0; ++pos, --max) {
+		out.push_back(pos->second);
+	}
+	return pos != m_Files_map.end();
+}
+
 CKnownFile *CSharedFileList::GetNextKadFile(CKadPublishCursor<CMD4Hash> &cursor)
 {
 	wxMutexLocker lock(list_mut);

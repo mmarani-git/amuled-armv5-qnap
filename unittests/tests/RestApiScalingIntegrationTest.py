@@ -118,6 +118,17 @@ def fixture(binary, root, count):
         op, _ = ec.call_list(C['EC_OP_GET_UPDATE'], [integer(C['EC_TAG_DETAIL_LEVEL'], C['EC_DETAIL_INC_UPDATE'])])
         result['ec_get_update_ms'] = (time.perf_counter() - started) * 1000
         result['ec_get_update_rss_delta_kib'] = rss_kib(proc.pid) - rss_pre
+
+        # The on-demand upload stats walk the whole share list in slices; they must finish, not time out.
+        started = time.monotonic()
+        code, body, _ = api.post('/upload-stats')
+        assert code == 202, (code, body)
+        state = wait_until(lambda: (s := api.get('/upload-stats/status')[1])['status'] != 'IN PROGRESS' and s,
+                           'the upload stats', timeout=330, interval=0.2)
+        result['upload_stats_s'] = time.monotonic() - started
+        assert state['status'] == 'DONE' and state['last_outcome'] is None, state
+        code, stats, _ = api.get('/upload-stats')
+        assert code == 200 and stats['count'] == len(stats['files']), (code, stats)
     return result
 
 
@@ -132,6 +143,7 @@ def report(name, r):
             print(f'  {kind:8} {path:10} p50 {s["p50"]:.2f} ms  p95 {s["p95"]:.2f} ms  max {s["max"]:.2f} ms')
     print(f'  first EC GET_UPDATE of a connection: {r["ec_get_update_ms"]:.0f} ms, RSS delta '
           f'{r["ec_get_update_rss_delta_kib"]} KiB')
+    print(f'  upload stats calculation: {r["upload_stats_s"]:.1f} s')
 
 
 def run(binary):

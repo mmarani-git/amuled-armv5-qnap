@@ -6,7 +6,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: manpages-ru\n"
-"POT-Creation-Date: 2026-12-08 10:56+0000\n"
+"POT-Creation-Date: 2026-12-11 23:13+0000\n"
 "PO-Revision-Date: 2026-11-16 19:37+0000\n"
 "Last-Translator: Andrei Stepanov <adem@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Russian <https://hosted.weblate.org/projects/amule/application-man-pages/ru/>\n"
@@ -1102,6 +1102,17 @@ msgstr ""
 #. type: Plain text
 #: amuled.1.in
 msgid "One API-owned search at a time: start it with B<{\"q\":\"...\"}> plus optional B<network> (kad, global, local), B<type>, B<min_size>, B<max_size> and B<min_sources>; read its results in pages with B<offset> and B<limit>; stop and free it."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<GET /upload-stats/status>, B<POST /upload-stats>, B<POST /upload-stats/cancel>, B<GET /upload-stats>"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "All-time upload statistics of the shared files that uploaded at least one byte, calculated only on request by one background job at a time (409 if one runs) in bounded slices, and stopped after 5 minutes. The status is B<NONE>, B<IN PROGRESS> or B<DONE> with the calculation start time. The job writes I<upload_stats.dat.tmp> in the configuration directory and, when complete, replaces I<upload_stats.dat> with it; B<GET /upload-stats> returns that file (name, size, uploaded bytes, requests, accepted requests, last upload and shared-since times). Cancel stops a running job and keeps the previous result, or deletes the stored result when none runs."
 msgstr ""
 
 #. type: Plain text

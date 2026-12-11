@@ -4,6 +4,8 @@ import { HASH_PATTERN } from './format.js';
 
 export const DEFAULT_TIMEOUT_MS = 15000;
 export const LOGIN_TIMEOUT_MS = 90000;
+// The stored upload statistics can be a few megabytes.
+export const UPLOAD_STATS_TIMEOUT_MS = 60000;
 
 // kind: 'unauthorized' (401), 'locked' (429), 'busy' (503/504), 'timeout', 'network', 'aborted',
 // 'http' (any other status), 'protocol' (a body that is not the JSON promised).
@@ -148,6 +150,10 @@ export function createClient({
 		startSearch: (params, options) => request('POST', '/search', { ...options, body: params }),
 		searchPage: (offset, limit, options) => request('GET', `/search?offset=${offset | 0}&limit=${limit | 0}`, options),
 		stopSearch: (options) => request('DELETE', '/search', options),
+		uploadStatsStatus: (options) => request('GET', '/upload-stats/status', options),
+		uploadStats: (options) => request('GET', '/upload-stats', { timeout: UPLOAD_STATS_TIMEOUT_MS, ...options }),
+		startUploadStats: (options) => request('POST', '/upload-stats', options),
+		cancelUploadStats: (options) => request('POST', '/upload-stats/cancel', options),
 		addDownload: (hash, options) => request('POST', '/downloads', { ...options, body: { hash: checkHash(hash) } }),
 		downloadAction: (hash, action, options) => {
 			if (!['pause', 'resume', 'cancel'].includes(action)) {

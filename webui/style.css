@@ -454,6 +454,155 @@ td .actions {
 	width: 3rem;
 }
 
+.ustat-actions {
+	align-items: center;
+}
+
+.ustat-progress {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	color: var(--muted);
+}
+
+.spinner {
+	display: inline-block;
+	width: 1.25rem;
+	height: 1.25rem;
+	border: 3px solid var(--line);
+	border-top-color: var(--accent);
+	border-radius: 50%;
+	animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+.ustat-panel {
+	padding: 0.75rem 1rem;
+	border-radius: 14px;
+}
+
+.ustat-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.ustat-title {
+	margin: 0;
+	font-size: 1.1rem;
+}
+
+.ustat-sort {
+	position: relative;
+}
+
+.ustat-sort-button {
+	border-color: transparent;
+	color: var(--muted);
+}
+
+.ustat-sort-menu {
+	position: absolute;
+	right: 0;
+	top: calc(100% + 0.25rem);
+	z-index: 5;
+	min-width: 15rem;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	background: var(--surface);
+	box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.ustat-sort-menu fieldset {
+	margin: 0 0 0.5rem;
+	padding: 0;
+	border: 0;
+}
+
+.ustat-sort-menu legend {
+	padding: 0;
+	font-weight: 700;
+}
+
+.ustat-option {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	min-height: 40px;
+	margin: 0;
+	font-weight: 400;
+}
+
+.ustat-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ustat-card {
+	padding: 1rem 1rem 1.25rem;
+}
+
+.ustat-card + .ustat-card {
+	border-top: 1px solid var(--line);
+}
+
+.ustat-name {
+	margin: 0 0 0.5rem;
+	font-size: 1.05rem;
+	overflow-wrap: anywhere;
+}
+
+.ustat-size {
+	margin: 0 0 0.5rem;
+	font-size: 1.6rem;
+	font-weight: 700;
+}
+
+.ustat-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.75rem 1rem;
+	margin: 0;
+}
+
+.ustat-grid dt {
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+.ustat-icon {
+	display: inline-block;
+	min-width: 1.1em;
+}
+
+.ustat-grid dd {
+	margin: 0;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 480px) {
+	.ustat-panel {
+		padding: 0.5rem;
+	}
+
+	.ustat-card {
+		padding: 0.75rem 0.5rem 1rem;
+	}
+
+	.ustat-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
 @media (max-width: 640px) {
 	header {
 		position: static;
@@ -480,6 +629,7 @@ td .actions {
 		flex: 1;
 		justify-content: center;
 		padding: 0 0.5rem;
+		text-align: center;
 	}
 
 	.bar .btn {

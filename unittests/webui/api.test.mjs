@@ -150,6 +150,23 @@ test('search paging builds an integer query', async () => {
 	assert.equal(calls[0].path, '/search?offset=50&limit=50');
 });
 
+test('upload stats calls use their own paths and the result waits up to 60 seconds', async () => {
+	const { client, calls } = setup(() => reply(200, {}));
+	await client.uploadStatsStatus();
+	await client.startUploadStats();
+	await client.cancelUploadStats();
+	assert.deepEqual(calls.map((c) => [c.init.method, c.path]), [
+		['GET', '/upload-stats/status'], ['POST', '/upload-stats'], ['POST', '/upload-stats/cancel'],
+	]);
+	const slow = setup(() => new Promise(() => {}));
+	const pending = assert.rejects(slow.client.uploadStats(), { kind: 'timeout' });
+	await slow.clock.advance(59999);
+	assert.equal(slow.clock.pending, 1);
+	await slow.clock.advance(1);
+	await pending;
+	assert.equal(slow.calls[0].path, '/upload-stats');
+});
+
 test('parseRetryAfter', () => {
 	assert.equal(parseRetryAfter('7'), 7);
 	assert.equal(parseRetryAfter('0'), 1);

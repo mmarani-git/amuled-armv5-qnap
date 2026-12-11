@@ -6,11 +6,12 @@ import * as downloads from './views/downloads.js';
 import { mountLogin } from './views/login.js';
 import * as search from './views/search.js';
 import { createStatusBar } from './views/status.js';
+import * as uploadStats from './views/upload-stats.js';
 import * as uploads from './views/uploads.js';
 
 const TOKEN_KEY = 'amule.token';
-const ROUTES = { downloads, uploads, search };
-const TITLES = { downloads: 'Downloads', uploads: 'Uploads', search: 'Search' };
+const ROUTES = { downloads, uploads, 'upload-stats': uploadStats, search };
+const TITLES = { downloads: 'Downloads', uploads: 'Uploads', 'upload-stats': 'Upload stats', search: 'Search' };
 const $ = (id) => document.getElementById(id);
 
 let memoryToken = null;

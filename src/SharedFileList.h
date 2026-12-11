@@ -114,6 +114,11 @@ public:
 	CKnownFile *GetFileByID(const CMD4Hash &filehash);
 	short GetFilePriorityByID(const CMD4Hash &filehash);
 	const CKnownFile *GetFileByIndex(unsigned int index) const;
+	// Appends to `out` up to `max` files in hash order, starting after `after` (or at the first
+	// file when `first`). O(log n + max), so a long walk can be split into bounded slices that
+	// survive list changes in between. Returns false once the end of the list is reached.
+	bool CopyFilesAfter(
+		const CMD4Hash &after, bool first, size_t max, std::vector<CKnownFile *> &out) const;
 	size_t GetCount()
 	{
 		wxMutexLocker lock(list_mut);

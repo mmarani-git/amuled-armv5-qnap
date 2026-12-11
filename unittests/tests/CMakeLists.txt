@@ -3205,6 +3205,10 @@ if (ENABLE_INTEGRATION_TESTS AND BUILD_DAEMON AND UNIX AND NOT APPLE)
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/RestApiScalingIntegrationTest.py $<TARGET_FILE:amuled>)
 		set_tests_properties (RestApiScalingIntegrationTest PROPERTIES LABELS "integration" TIMEOUT 3600)
+		add_test (NAME RestApiUploadStatsIntegrationTest
+			COMMAND ${Python3_EXECUTABLE}
+				${CMAKE_CURRENT_SOURCE_DIR}/RestApiUploadStatsIntegrationTest.py $<TARGET_FILE:amuled>)
+		set_tests_properties (RestApiUploadStatsIntegrationTest PROPERTIES LABELS "integration" TIMEOUT 300)
 		add_test (NAME ECDisconnectIntegrationTest
 			COMMAND ${Python3_EXECUTABLE}
 				${CMAKE_CURRENT_SOURCE_DIR}/ECDisconnectIntegrationTest.py $<TARGET_FILE:amuled>

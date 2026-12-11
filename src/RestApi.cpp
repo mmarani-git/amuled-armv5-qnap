@@ -51,6 +51,7 @@
 #include "RestApi.h"
 #include "RestApiHandlers.h"
 #include "RestJson.h"
+#include "UploadStatsJob.h"
 #include "AsioContextAccess.h"
 #include "Logger.h"
 #include "Preferences.h"
@@ -491,7 +492,9 @@ enum class RouteKind
 {
 	Login,     // POST, verified off the Asio threads, no token required
 	CachedGet, // GET, rendered on the main thread, cached ~1 s, token required
-	Command    // POST/DELETE, run on the main thread, never cached, token required
+	Command,   // POST/DELETE, run on the main thread, never cached, token required
+	Direct     // run on the Asio thread, never cached, token required; the handler is
+		   // thread-safe and touches no daemon state (larger responses allowed)
 };
 
 struct Route
@@ -514,6 +517,10 @@ constexpr Route kRoutes[] = {
 	{ "/search", http::verb::get, RouteKind::CachedGet, &RestApi::SearchGet },
 	{ "/search", http::verb::post, RouteKind::Command, &RestApi::SearchStart },
 	{ "/search", http::verb::delete_, RouteKind::Command, &RestApi::SearchStop },
+	{ "/upload-stats/status", http::verb::get, RouteKind::Direct, &RestApi::UploadStatsStatus },
+	{ "/upload-stats", http::verb::get, RouteKind::Direct, &RestApi::UploadStatsGet },
+	{ "/upload-stats", http::verb::post, RouteKind::Command, &RestApi::UploadStatsStart },
+	{ "/upload-stats/cancel", http::verb::post, RouteKind::Command, &RestApi::UploadStatsCancel },
 };
 constexpr std::size_t kRouteCount = sizeof(kRoutes) / sizeof(kRoutes[0]);
 
@@ -896,6 +903,15 @@ private:
 		m_ifNoneMatch.assign(inm.data(), inm.size());
 		if (route->kind == RouteKind::CachedGet) {
 			HandleCached(static_cast<std::size_t>(route - kRoutes), *route, std::move(request));
+		} else if (route->kind == RouteKind::Direct) {
+			request.body = req.body();
+			const RestApi::Response r = route->handler(request);
+			Reply(r.status,
+				r.body,
+				m_keepAlive,
+				{},
+				"application/json",
+				UploadStats::kMaxResultBytes);
 		} else {
 			request.body = req.body();
 			HandleCommand(*route, std::move(request));
@@ -1401,6 +1417,7 @@ bool CRestApi::Start(const wxString &address, unsigned port, const wxString &web
 		return false;
 	}
 
+	UploadStats::Init(std::string(thePrefs::GetConfigDir().utf8_str()));
 	m_impl = std::make_shared<Impl>();
 	m_impl->state = st;
 	net::post(io, [st] { Accept(st); });
@@ -1426,6 +1443,7 @@ void CRestApi::Stop()
 	m_impl.reset();
 	st->stopped = true;
 	RestApi::ReleaseSearch();
+	UploadStats::Shutdown();
 
 	// The acceptor is only used from the listener context, so it is closed and released there.
 	struct Done
