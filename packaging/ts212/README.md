@@ -1,5 +1,50 @@
 # TS-212 build-host experiment
 
+## Local QPKG build
+
+`build-qpkg.sh` in the repository root builds the daemon and QPKG from the
+prepared dependency tree and checks the NAS's `libgcc_s.so.1` against that
+tree. It does not install or restart anything on the NAS. This requires Linux,
+Podman, OpenSSH, Python 3, Git, `sha256sum`, `nice`, `ionice` and the existing
+prepared inputs. The tested directory is `~/amuled-ts212-build`; it is not a
+verified recipe for recreating the dependencies from source. The build checks
+for at least 512 MiB of free space on the input filesystem; larger builds may
+need more.
+
+```sh
+export TS212_DEPENDENCY_ROOT="$HOME/amuled-ts212-build"
+export NAS_USERNAME=admin
+export NAS_IP=192.0.2.1  # Replace with the NAS address.
+./build-qpkg.sh
+```
+
+Set `NAS_PASSWORD` in the environment or enter it at the hidden prompt. Missing
+username and address are also prompted for. SSH requires an already trusted
+host key; it does not automatically accept an unknown or changed key. An
+environment password may be visible to privileged or same-user processes on
+a shared host. Do not commit credentials, NAS configuration, or this input
+tree. The script's password helper is private and removed on exit.
+
+The prepared tree must contain the directories listed below, the extracted
+QDK 2.5.3 at `qdk-2.5.3-host/extracted/usr/share/QDK`, and the CA bundle at
+`private-bundle-0.4.1/certs/ca-certificates.crt`. Its `local-build-inputs/`
+contains `inputs.sha256` and `inputs.links` for the prepared files and
+symlinks, `buildhost-image-id`, `installed-packages.txt`, and the archived
+`buildhost.oci.tar` image. Preserve these files together; a missing image is
+loaded from the archive and its ID is checked before use. The checksums record
+the prepared state; they do not prove the provenance or licensing of inputs.
+Changing inputs or the image requires a deliberate, verified replacement of
+the inventory, not merely editing the checksums to hide a mismatch.
+
+Each invocation creates a new `local-qpkg-*` directory under the input root,
+with the daemon build, fresh private bundle, QPKG, and build manifest. The
+package retains `0.4.1` metadata but its filename and manifest identify it as a
+local build and record the source commit and worktree state. It is not the
+published 0.4.1 release. A dirty source tree is identified but is not captured
+in full; preserve the source changes separately. The image and prepared
+dependencies make repeat builds possible without rebuilding them, but neither
+a clean-room nor a bit-for-bit reproducible build is established.
+
 ## Building the ARM daemon with prepared dependencies
 
 `build-amuled.sh DEPENDENCY_ROOT BUILD_DIRECTORY` configures and builds the
