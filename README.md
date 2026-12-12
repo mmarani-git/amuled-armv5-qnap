@@ -113,9 +113,23 @@ staging directory.
 
 ## QPKG
 
-For a local build using the prepared TS-212 input directory and a reachable NAS,
-see [the local QPKG build instructions](packaging/ts212/README.md#local-qpkg-build).
-The script builds a package but does not deploy it.
+### Local build with `build-qpkg.sh`
+
+From the repository root, with the prepared dependency directory and a reachable NAS:
+
+```sh
+export TS212_DEPENDENCY_ROOT="$HOME/amuled-ts212-build"
+./build-qpkg.sh
+```
+
+The script validates the inputs and build-host image, prompts for missing
+`NAS_USERNAME`, `NAS_IP` and `NAS_PASSWORD`, checks the NAS ABI library, then
+cross-builds the daemon and assembles the QPKG using the scripts below.
+It does not create the dependency stack or deploy the package. See
+[the TS-212 build notes](packaging/ts212/README.md#local-qpkg-build)
+for prerequisites, input backup and recovery, and output details.
+
+### Packaging an existing build
 
 Building the daemon and packaging it are separate steps. The QPKG build
 script takes QDK 2.5.3, the QNAP sysroot, a prebuilt verified private bundle
