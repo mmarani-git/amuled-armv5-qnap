@@ -35,12 +35,8 @@ Response SearchGet(const Request &);
 Response SearchStart(const Request &);
 Response SearchStop(const Request &);
 
-// Upload statistics (see UploadStatsJob.h). Status and Get are thread-safe and run on the Asio
-// threads; Start and Cancel run on the main thread.
-Response UploadStatsStatus(const Request &);
+// The stored result is read on an Asio thread.
 Response UploadStatsGet(const Request &);
-Response UploadStatsStart(const Request &);
-Response UploadStatsCancel(const Request &);
 
 // Frees the REST-owned search. Called on shutdown, while the search list still exists.
 void ReleaseSearch();

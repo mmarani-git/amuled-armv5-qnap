@@ -23,8 +23,8 @@ Rules that must hold:
 - **Cost never depends on the number of shared files.** No endpoint may iterate shared files or the
   waiting-client list. Handlers must be constant-time or bounded (caps, paging). The scaling test
   (`RestApiScalingIntegrationTest`) guards this. The only sanctioned exception is the on-demand
-  upload-stats job (`src/UploadStatsJob.*`): it walks the shared list outside any request, in
-  main-thread slices of 256 files, and a worker thread writes the result file that
+  upload-stats calculation (`src/UploadStatsJob.*`): its request waits while it walks the shared
+  list in main-thread slices of 256 files, and a worker thread writes the result file that
   `GET /upload-stats` serves from an Asio thread.
 - Threading: socket I/O runs on the daemon's existing Asio threads; handlers that read daemon
   state run on the main thread (`wxTheApp->CallAfter`) behind a ~1 s rendered-JSON cache. Never

@@ -8,7 +8,7 @@ and `amuleapi` are unaffected. Polling only: there are no streams or callbacks.
 What it deliberately does not offer: shared-file listings, the waiting-client list,
 general client listings, servers, BitTorrent, the statistics tree, per-file source
 lists or part maps. Use EC for those. The one view of the shared files is the on-demand
-[upload stats](#upload-stats) snapshot, calculated in the background and read from a file. Client details are exposed only for active uploads.
+[upload stats](#upload-stats) snapshot, calculated on request and read from a file. Client details are exposed only for active uploads.
 
 ## Enabling it
 
@@ -225,28 +225,12 @@ to `StoredSearches.met`.
 
 ### Upload stats
 All-time upload statistics of the currently shared files, calculated on demand by a
-background job and stored in the configuration directory. Only files with at least one
+calculation and stored in the configuration directory. Only files with at least one
 uploaded byte are listed. Nothing is recalculated unless a client asks.
 
-`GET /upload-stats/status`, always `200`:
-```
-{"status":"DONE","started_utc":"2026-12-11T19:00:00Z","previous_started_utc":null,
- "last_outcome":null}
-```
-* `status` is `NONE` (no stored result), `IN PROGRESS` or `DONE` (a stored result exists).
-* `started_utc`: for `IN PROGRESS` when the running calculation started, for `DONE` when
-  the calculation that produced the stored result started; `null` for `NONE`.
-* `previous_started_utc`: only while `IN PROGRESS`, the start of the stored result that
-  stays available meanwhile, or `null`.
-* `last_outcome`: how the last calculation of this daemon run ended when it did not
-  complete: `cancelled`, `timeout` or `error`; `null` otherwise.
-
-`POST /upload-stats` starts a calculation: `202` with the status (normally
-`IN PROGRESS`). `409` if one is already running: at most one runs at a time.
-
-`POST /upload-stats/cancel`: while a calculation runs, stops it; its partial output is
-deleted and the previous result, if any, stays available. When none runs, deletes the
-stored result (the status becomes `NONE`). `200` with the new status.
+`POST /upload-stats` waits until the calculation is complete and returns `204`.
+`409` means another calculation is running; `504` means it timed out; `500` means it
+failed. The previous result remains available if a calculation fails.
 
 `GET /upload-stats` returns the stored result as written by the calculation, `404`
 when there is none:
@@ -263,17 +247,16 @@ the two times are `null` when unknown. The order of `files` is unspecified; clie
 How it works: the calculation reads the shared-file list on the main thread in slices of
 256 files (each O(log n + 256), resumed after the last file hash, so files added or
 removed meanwhile do not upset it) and a single worker thread writes
-`upload_stats.dat.tmp` in the configuration directory. When it completes, an existing
-`upload_stats.dat` is deleted and the `.tmp` is renamed to it. A calculation that takes
-more than 5 minutes is stopped exactly like a cancel (`last_outcome` `timeout`); one whose
-output would pass 8 MiB stops with `error`. A `.tmp` left by a crash is deleted when the API
-starts, and a running calculation is cancelled when the API stops. The stored result
-survives restarts.
+`upload_stats.dat.tmp` in the configuration directory. When it completes, the `.tmp` is
+renamed over `upload_stats.dat`. A calculation taking more than 5 minutes or exceeding
+8 MiB is stopped and the previous result is kept. A `.tmp` left by a crash is deleted
+when the API starts, and a running calculation is stopped when the API stops. The stored
+result survives restarts.
 
 ## Cost rules
 
 No request iterates the shared files or the waiting-client list. The upload-stats
-calculation is the one deliberate exception, and it runs outside any request, in bounded
+calculation is the one deliberate exception; its request waits while it runs in bounded
 main-thread slices (see above).
 
 | Endpoint | Touches | Cost |
@@ -285,9 +268,8 @@ main-thread slices (see above).
 | `POST /search` | the core's search start | as EC |
 | `POST /downloads` | open search results, queue, shared hash map | O(results in open searches, at most 5000 each) |
 | `…/pause` `/resume` `/cancel` | download queue lookup by hash | O(queue) |
-| `GET /upload-stats/status` | job state, one `fopen` | O(1), on an Asio thread |
-| `POST /upload-stats`, `…/cancel` | job state; cancel waits for the worker to drop its file | O(1) |
+| `POST /upload-stats` | shared files, in bounded main-thread slices; worker writes result | O(shared files) |
 | `GET /upload-stats` | reads the stored file | O(file), at most 8 MiB, on an Asio thread |
 
-Requests other than the upload-stats status and result are handled on the main thread, so polling faster than once a second
+Cached GET requests are handled on the main thread, so polling faster than once a second
 costs only the cache lookup.

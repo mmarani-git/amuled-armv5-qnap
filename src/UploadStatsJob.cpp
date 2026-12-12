@@ -54,6 +54,7 @@ struct Job
 	bool cancel = false;
 	std::string outcome; // why cancel was set
 	std::time_t started = 0;
+	std::function<void(const std::string &)> completion;
 	std::chrono::steady_clock::time_point deadline;
 	// Main thread only: where the next slice starts.
 	CMD4Hash cursor;
@@ -64,8 +65,6 @@ std::mutex g_mutex;
 std::condition_variable g_wake;
 std::string g_dir;
 std::shared_ptr<Job> g_job; // the running job, null when idle
-std::time_t g_resultStarted = 0;
-std::string g_lastOutcome;
 std::thread g_thread; // main thread only
 
 std::string PathOf(const char *name)
@@ -74,16 +73,6 @@ std::string PathOf(const char *name)
 }
 
 // Howard Hinnant's civil-date algorithms: portable, no timegm/gmtime_r needed.
-std::int64_t DaysFromCivil(std::int64_t y, unsigned m, unsigned d)
-{
-	y -= m <= 2;
-	const std::int64_t era = (y >= 0 ? y : y - 399) / 400;
-	const unsigned yoe = static_cast<unsigned>(y - era * 400);
-	const unsigned doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
-	const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-	return era * 146097 + static_cast<std::int64_t>(doe) - 719468;
-}
-
 void CivilFromDays(std::int64_t z, std::int64_t &y, unsigned &m, unsigned &d)
 {
 	z += 719468;
@@ -120,34 +109,6 @@ std::string RowJson(const Row &r)
 	TimeField(w, "shared_since_utc", r.sharedSince);
 	w.EndObject();
 	return w.Take();
-}
-
-// Reads the start time from the first line of a stored result; 0 if there is none.
-std::time_t ReadResultStart(const std::string &path)
-{
-	std::FILE *f = std::fopen(path.c_str(), "rb");
-	if (!f) {
-		return 0;
-	}
-	char buf[64];
-	const std::size_t n = std::fread(buf, 1, sizeof(buf), f);
-	std::fclose(f);
-	const std::string head(buf, n);
-	const std::string prefix(kHeaderPrefix);
-	if (head.compare(0, prefix.size(), prefix) != 0 || head.size() < prefix.size() + 21 ||
-		head[prefix.size() + 20] != '"') {
-		return 0;
-	}
-	return ParseUtc(head.substr(prefix.size(), 20));
-}
-
-bool FileExists(const std::string &path)
-{
-	std::FILE *f = std::fopen(path.c_str(), "rb");
-	if (f) {
-		std::fclose(f);
-	}
-	return f != nullptr;
 }
 
 // Worker thread: drains the slices into the .tmp, then publishes or discards it.
@@ -204,24 +165,23 @@ void Work(std::shared_ptr<Job> job, std::string tmpPath, std::string resultPath)
 		fail = "error";
 	}
 
-	std::lock_guard<std::mutex> lock(g_mutex);
-	job->cancel = true; // no more slices, whatever the outcome
-	if (fail.empty()) {
-		std::remove(resultPath.c_str());
-		if (std::rename(tmpPath.c_str(), resultPath.c_str()) == 0) {
-			g_resultStarted = job->started;
-		} else {
+	{
+		std::lock_guard<std::mutex> lock(g_mutex);
+		if (fail.empty() && job->cancel) {
+			fail = job->outcome;
+		}
+		job->cancel = true; // no more slices, whatever the outcome
+		if (fail.empty() && std::rename(tmpPath.c_str(), resultPath.c_str()) != 0) {
 			fail = "error";
-			g_resultStarted = 0;
+		}
+		if (!fail.empty()) {
+			std::remove(tmpPath.c_str());
+		}
+		if (g_job == job) {
+			g_job.reset();
 		}
 	}
-	if (!fail.empty()) {
-		std::remove(tmpPath.c_str());
-	}
-	g_lastOutcome = fail;
-	if (g_job == job) {
-		g_job.reset();
-	}
+	job->completion(fail);
 }
 
 // Main thread: hands one bounded slice of the shared files to the worker and schedules the next.
@@ -318,23 +278,6 @@ std::string FormatUtc(std::time_t t)
 	return buf;
 }
 
-std::time_t ParseUtc(const std::string &text)
-{
-	int y;
-	unsigned mo;
-	unsigned d;
-	unsigned h;
-	unsigned mi;
-	unsigned s;
-	char z;
-	if (text.size() != 20 ||
-		std::sscanf(text.c_str(), "%4d-%2u-%2uT%2u:%2u:%2u%c", &y, &mo, &d, &h, &mi, &s, &z) != 7 ||
-		z != 'Z' || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || s > 60) {
-		return 0;
-	}
-	return static_cast<std::time_t>(DaysFromCivil(y, mo, d) * 86400 + h * 3600 + mi * 60 + s);
-}
-
 void Init(const std::string &configDir)
 {
 	std::string dir = configDir;
@@ -344,33 +287,11 @@ void Init(const std::string &configDir)
 	std::lock_guard<std::mutex> lock(g_mutex);
 	g_dir = dir;
 	std::remove(PathOf(kTmpName).c_str());
-	g_resultStarted = ReadResultStart(PathOf(kResultName));
-	g_lastOutcome.clear();
 }
 
 void Shutdown()
 {
 	StopRunning("cancelled");
-}
-
-Status GetStatus()
-{
-	std::lock_guard<std::mutex> lock(g_mutex);
-	// The file may have been removed behind our back.
-	if (g_resultStarted && !FileExists(PathOf(kResultName))) {
-		g_resultStarted = 0;
-	}
-	Status s;
-	s.lastOutcome = g_lastOutcome;
-	if (g_job) {
-		s.state = State::InProgress;
-		s.started = g_job->started;
-		s.previousStarted = g_resultStarted;
-	} else if (g_resultStarted) {
-		s.state = State::Done;
-		s.started = g_resultStarted;
-	}
-	return s;
 }
 
 std::string ResultPath()
@@ -379,7 +300,7 @@ std::string ResultPath()
 	return PathOf(kResultName);
 }
 
-bool Start(bool &alreadyRunning)
+bool Start(bool &alreadyRunning, std::function<void(const std::string &)> completion)
 {
 	alreadyRunning = false;
 	std::shared_ptr<Job> job;
@@ -399,41 +320,22 @@ bool Start(bool &alreadyRunning)
 			return false;
 		}
 		job = std::make_shared<Job>();
+		job->completion = std::move(completion);
 		job->started = std::time(nullptr);
 		job->deadline = std::chrono::steady_clock::now() + kTimeout;
 		tmpPath = PathOf(kTmpName);
 		resultPath = PathOf(kResultName);
 		g_job = job;
-		g_lastOutcome.clear();
 	}
 	try {
 		g_thread = std::thread(Work, job, tmpPath, resultPath);
 	} catch (const std::system_error &) {
 		std::lock_guard<std::mutex> lock(g_mutex);
 		g_job.reset();
-		g_lastOutcome = "error";
 		return false;
 	}
 	wxTheApp->CallAfter([job] { Step(job); });
 	return true;
-}
-
-void CancelOrDelete()
-{
-	bool running;
-	{
-		std::lock_guard<std::mutex> lock(g_mutex);
-		running = g_job != nullptr;
-	}
-	if (running) {
-		StopRunning("cancelled");
-		return;
-	}
-	JoinWorker();
-	std::lock_guard<std::mutex> lock(g_mutex);
-	std::remove(PathOf(kResultName).c_str());
-	g_resultStarted = 0;
-	g_lastOutcome.clear();
 }
 
 } // namespace UploadStats

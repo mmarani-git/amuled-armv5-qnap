@@ -1,47 +1,44 @@
 // The upload stats view: all-time upload statistics of the shared files, calculated on demand by
-// the daemon. Nothing refreshes by itself except the status, every 3 s while a calculation runs.
-import { confirmDialog, el, setText } from '../dom.js';
+// the daemon. Results are loaded once and recalculated only on demand.
+import { el, setText } from '../dom.js';
 import { formatRatio, formatSize2, formatUtc } from '../format.js';
 import { DEFAULT_SORT, SORT_FIELDS, sortFiles } from '../upload-stats-sort.js';
 
-const IN_PROGRESS = 'IN PROGRESS';
-const DONE = 'DONE';
-
 const FIELDS = [
-	{ icon: '↑', label: 'Uploaded', value: (f) => formatSize2(f.uploaded) },
-	{ icon: '⇄', label: 'Requests', value: (f) => String(f.requests ?? '–') },
-	{ icon: '%', label: 'Ratio', value: (f) => formatRatio(f.uploaded, f.size) },
-	{ icon: '✓', label: 'Accepted', value: (f) => String(f.accepted ?? '–') },
-	{ icon: '◷', label: 'Last upload (UTC)', value: (f) => formatUtc(f.last_uploaded_utc) },
-	{ icon: '▣', label: 'Shared since (UTC)', value: (f) => formatUtc(f.shared_since_utc) },
+	{ key: 'name', icon: '▤', label: 'File name', value: (f) => String(f.name ?? '') },
+	{ key: 'size', icon: '▤', label: 'File size', value: (f) => formatSize2(f.size) },
+	{ key: 'uploaded', icon: '↑', label: 'Uploaded', value: (f) => formatSize2(f.uploaded) },
+	{ key: 'requests', icon: '⇄', label: 'Requests', value: (f) => String(f.requests ?? '–') },
+	{ key: 'ratio', icon: '%', label: 'Ratio', value: (f) => formatRatio(f.uploaded, f.size) },
+	{ key: 'accepted', icon: '✓', label: 'Accepted', value: (f) => String(f.accepted ?? '–') },
+	{ key: 'last_uploaded_utc', icon: '◷', label: 'Last upload (UTC)', value: (f) => formatUtc(f.last_uploaded_utc) },
+	{ key: 'shared_since_utc', icon: '▣', label: 'Shared since (UTC)', value: (f) => formatUtc(f.shared_since_utc) },
 ];
 
 let nextId = 0;
 
-function card(file) {
+function card(file, sortKey) {
 	const grid = el('dl', { class: 'ustat-grid' });
-	for (const field of FIELDS) {
-		grid.append(el('div', {},
+	const selected = FIELDS.find((field) => field.key === sortKey);
+	for (const field of [selected, ...FIELDS.filter((field) => field !== selected && field.key !== 'name')]) {
+		grid.append(el('div', { class: field === selected ? 'ustat-sort-field' : '' },
 			el('dt', {}, el('span', { class: 'ustat-icon', 'aria-hidden': 'true', text: field.icon }), field.label),
 			el('dd', { text: field.value(file) })));
 	}
 	return el('li', { class: 'ustat-card' },
 		el('h4', { class: 'ustat-name', text: String(file.name ?? '') }),
-		el('p', { class: 'ustat-size', text: formatSize2(file.size) }),
 		grid);
 }
 
 export function mount(root, ctx) {
-	let status = null;
 	let result = null; // { started_utc, files }
-	let loading = null; // started_utc being fetched
-	let sawRunning = false;
 	let sort = { ...DEFAULT_SORT };
-	let busy = false;
+	let busy = true;
+	let calculating = false;
+	let active = true;
 	const id = ++nextId;
 
 	const calculate = el('button', { type: 'button', class: 'btn primary', text: 'Calculate upload stats' });
-	const cancel = el('button', { type: 'button', class: 'btn danger-outline', text: 'Cancel', hidden: true });
 	const spinner = el('span', { class: 'ustat-progress', role: 'status', hidden: true },
 		el('span', { class: 'spinner', 'aria-hidden': 'true' }), el('span', { text: 'Calculating upload stats…' }));
 	const when = el('p', { class: 'summary', text: 'Loading…' });
@@ -70,7 +67,7 @@ export function mount(root, ctx) {
 		list);
 
 	root.replaceChildren(el('h2', { text: 'Upload stats', tabindex: '-1' }),
-		el('div', { class: 'actions ustat-actions' }, calculate, cancel, spinner), when, empty, panel);
+		el('div', { class: 'actions ustat-actions' }, calculate, spinner), when, empty, panel);
 
 	function setSortMenu(open) {
 		sortMenu.hidden = !open;
@@ -82,31 +79,20 @@ export function mount(root, ctx) {
 		setText(title, `Shared files (${files.length})`);
 		const fragment = document.createDocumentFragment();
 		for (const file of files) {
-			fragment.append(card(file));
+			fragment.append(card(file, sort.key));
 		}
 		list.replaceChildren(fragment);
 		panel.hidden = !result || files.length === 0;
 	}
 
 	function render() {
-		const state = status?.status;
-		const running = state === IN_PROGRESS;
-		calculate.disabled = busy || running || !status;
-		cancel.hidden = !(running || state === DONE);
-		cancel.disabled = busy;
-		spinner.hidden = !running;
-		const lines = [];
-		if (running) {
-			lines.push(`Calculation started ${formatUtc(status.started_utc)} UTC.`);
-		}
-		if (result) {
-			lines.push(`Last calculation started ${formatUtc(result.started_utc)} UTC.`);
-		}
-		setText(when, lines.join(' '));
-		when.hidden = lines.length === 0;
-		if (!status) {
+		calculate.disabled = busy;
+		spinner.hidden = !calculating;
+		setText(when, result ? `Last calculation started ${formatUtc(result.started_utc)} UTC.` : '');
+		when.hidden = !result;
+		if (busy && !result) {
 			empty.hidden = true;
-		} else if (!result && !running) {
+		} else if (!result) {
 			empty.hidden = false;
 			setText(empty, 'No upload stats yet. Click “Calculate upload stats” to calculate them.');
 		} else if (result && result.files.length === 0) {
@@ -117,98 +103,47 @@ export function mount(root, ctx) {
 		}
 	}
 
-	async function loadResult(started) {
-		if (loading === started) {
-			return;
-		}
-		loading = started;
+	async function loadResult(allowMissing = false) {
 		try {
 			const data = await ctx.api.uploadStats();
-			if (loading !== started) {
-				return;
+			if (!active) {
+				return false;
 			}
 			result = { started_utc: data.started_utc, files: Array.isArray(data.files) ? data.files : [] };
 			renderList();
 			render();
+			return true;
 		} catch (error) {
-			if (loading === started && error.kind !== 'aborted' && error.kind !== 'unauthorized') {
+			if (active && !(allowMissing && error.status === 404) && error.kind !== 'aborted' && error.kind !== 'unauthorized') {
 				ctx.notice(`Cannot load the upload stats: ${error.message}`, true);
 			}
-		} finally {
-			if (loading === started) {
-				loading = null;
-			}
+			return false;
 		}
 	}
 
-	function apply(next) {
-		const previous = status?.status;
-		status = next;
-		const running = next.status === IN_PROGRESS;
-		if (running) {
-			sawRunning = true;
-		} else {
-			poller.stop();
-			if (sawRunning && previous === IN_PROGRESS) {
-				const outcome = next.last_outcome;
-				if (outcome === 'timeout') {
-					ctx.notice('The calculation took more than 5 minutes and was stopped. The previous results are kept.', true);
-				} else if (outcome === 'error') {
-					ctx.notice('The calculation failed. The previous results are kept.', true);
-				} else if (outcome === 'cancelled') {
-					ctx.notice('Calculation cancelled.');
-				} else {
-					ctx.notice('Upload stats calculated.');
-				}
-			}
-		}
-		// The stored result: the finished one, or while running the one from before.
-		const wanted = next.status === DONE ? next.started_utc : running ? next.previous_started_utc : null;
-		if (!wanted) {
-			if (result) {
-				result = null;
-				renderList();
-			}
-		} else if (!result || result.started_utc !== wanted) {
-			loadResult(wanted);
-		}
-		render();
-	}
-
-	const poller = ctx.poll('upload-stats', async () => apply(await ctx.api.uploadStatsStatus()), 3000);
-
-	async function command(run) {
+	async function calculateStats() {
 		busy = true;
+		calculating = true;
 		render();
 		try {
-			apply(await run());
+			await ctx.api.startUploadStats();
+			if (await loadResult() && active) {
+				ctx.notice('Upload stats calculated.');
+			}
 		} catch (error) {
-			if (error.kind !== 'aborted' && error.kind !== 'unauthorized') {
+			if (active && error.kind !== 'aborted' && error.kind !== 'unauthorized') {
 				ctx.notice(error.message, true);
 			}
 		} finally {
 			busy = false;
-			render();
-			if (status?.status === IN_PROGRESS) {
-				poller.start();
+			calculating = false;
+			if (active) {
+				render();
 			}
 		}
 	}
 
-	calculate.addEventListener('click', () => command(() => ctx.api.startUploadStats()));
-	cancel.addEventListener('click', async () => {
-		if (status?.status === DONE) {
-			const ok = await confirmDialog({
-				title: 'Delete the upload stats?',
-				message: 'This deletes the results of the last calculation.',
-				confirmLabel: 'Delete',
-			});
-			if (!ok) {
-				return;
-			}
-		}
-		command(() => ctx.api.cancelUploadStats());
-	});
+	calculate.addEventListener('click', calculateStats);
 	sortButton.addEventListener('click', () => setSortMenu(sortMenu.hidden));
 	sortMenu.addEventListener('change', (event) => {
 		const input = event.target;
@@ -233,12 +168,16 @@ export function mount(root, ctx) {
 	document.addEventListener('click', onDocumentClick);
 
 	render();
-	poller.start();
+	loadResult(true).finally(() => {
+		busy = false;
+		if (active) {
+			render();
+		}
+	});
 
 	return {
 		unmount() {
-			poller.stop();
-			loading = null;
+			active = false;
 			document.removeEventListener('click', onDocumentClick);
 		},
 	};

@@ -9,7 +9,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
-"POT-Creation-Date: 2026-12-11 23:13+0000\n"
+"POT-Creation-Date: 2026-12-12 00:02+0000\n"
 "PO-Revision-Date: 2026-10-07 16:31+0000\n"
 "Last-Translator: Dylan Aïssi <bob.dybian@gmail.com>\n"
 "Language-Team: Français\n"
@@ -1121,12 +1121,12 @@ msgstr ""
 #. type: TP
 #: amuled.1.in
 #, no-wrap
-msgid "B<GET /upload-stats/status>, B<POST /upload-stats>, B<POST /upload-stats/cancel>, B<GET /upload-stats>"
+msgid "B<POST /upload-stats>, B<GET /upload-stats>"
 msgstr ""
 
 #. type: Plain text
 #: amuled.1.in
-msgid "All-time upload statistics of the shared files that uploaded at least one byte, calculated only on request by one background job at a time (409 if one runs) in bounded slices, and stopped after 5 minutes. The status is B<NONE>, B<IN PROGRESS> or B<DONE> with the calculation start time. The job writes I<upload_stats.dat.tmp> in the configuration directory and, when complete, replaces I<upload_stats.dat> with it; B<GET /upload-stats> returns that file (name, size, uploaded bytes, requests, accepted requests, last upload and shared-since times). Cancel stops a running job and keeps the previous result, or deletes the stored result when none runs."
+msgid "All-time upload statistics of shared files that uploaded at least one byte. POST waits until calculation finishes (204), refusing a concurrent calculation (409) and stopping after 5 minutes. The calculation reads bounded slices and writes I<upload_stats.dat.tmp> in the configuration directory; on success it replaces I<upload_stats.dat>. The previous result remains on failure. GET returns that file, including the calculation start time, name, size, uploaded bytes, requests, accepted requests, last upload and shared-since times."
 msgstr ""
 
 #. type: Plain text

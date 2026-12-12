@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 aMule Team
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""The on-demand upload statistics: start, status, result file, cancel/delete and persistence.
+"""The on-demand upload statistics: synchronous calculation, result file and persistence.
 
 Two shared files get all-time upload counters from a seeded known.met; a third one has never been
 uploaded and must be left out. A stale upload_stats.dat.tmp from a "crash" must be removed at start.
@@ -30,8 +30,7 @@ SHARED_SINCE = 1796411687  # 2026-12-04T19:14:47Z
 BIG_NAME = 'Alice nel Paese Delle Meraviglie (1951).mkv'
 ODD_NAME = 'quote"back\\slash \u00e8.avi'
 FIELDS = {'name', 'size', 'uploaded', 'requests', 'accepted', 'last_uploaded_utc', 'shared_since_utc'}
-ROUTES = (('GET', '/upload-stats/status'), ('GET', '/upload-stats'), ('POST', '/upload-stats'),
-          ('POST', '/upload-stats/cancel'))
+ROUTES = (('GET', '/upload-stats'), ('POST', '/upload-stats'))
 
 
 def seed(root):
@@ -55,23 +54,11 @@ def seed(root):
     (root / 'upload_stats.dat.tmp').write_bytes(b'left over by a crash')
 
 
-def status(api):
-    code, body, _ = api.get('/upload-stats/status')
-    assert code == 200, (code, body)
-    assert set(body) == {'status', 'started_utc', 'previous_started_utc', 'last_outcome'}, body
-    assert body['status'] in ('NONE', 'IN PROGRESS', 'DONE'), body
-    return body
-
-
-def wait_settled(api):
-    return wait_until(lambda: (s := status(api))['status'] != 'IN PROGRESS' and s, 'the calculation to end')
-
-
-def check_result(root, api, started):
+def check_result(root, api):
     code, body, response = api.get('/upload-stats')
     assert code == 200 and response.getheader('Content-Type') == 'application/json', (code, body)
-    assert body['started_utc'] == started and body['count'] == 2, body
-    assert isinstance(body['finished_utc'], str) and body['finished_utc'] >= started, body
+    assert body['count'] == 2, body
+    assert isinstance(body['started_utc'], str) and body['finished_utc'] >= body['started_utc'], body
     files = {f['name']: f for f in body['files']}
     assert set(files) == {BIG_NAME, ODD_NAME}, 'a never uploaded file was listed, or one is missing'
     for item in files.values():
@@ -83,6 +70,7 @@ def check_result(root, api, started):
     assert (odd['size'], odd['uploaded'], odd['requests'], odd['accepted']) == (3000, 100, 2, 1), odd
     assert odd['last_uploaded_utc'] is None, odd
     assert (root / 'upload_stats.dat').is_file() and not (root / 'upload_stats.dat.tmp').exists()
+    return body
 
 
 def start(binary, root, ports):
@@ -108,54 +96,30 @@ def run(binary):
                 check_error(api.call(method, path + '?x=1'), 400)
             check_error(api.call('DELETE', '/upload-stats'), 405)
 
-            assert status(api) == {'status': 'NONE', 'started_utc': None, 'previous_started_utc': None,
-                                   'last_outcome': None}
             check_error(api.get('/upload-stats'), 404)
-            code, body, _ = api.post('/upload-stats/cancel')
-            assert code == 200 and body['status'] == 'NONE', body
+            check_error(api.get('/upload-stats/status'), 404)
+            check_error(api.post('/upload-stats/cancel'), 404)
+            check_error(api.post('/upload-stats', '{}'), 400)
 
             before = time.time()
             code, body, _ = api.post('/upload-stats')
-            assert code == 202 and body['status'] in ('IN PROGRESS', 'DONE'), (code, body)
-            first = wait_settled(api)
-            assert first['status'] == 'DONE' and first['last_outcome'] is None, first
-            assert first['started_utc'] == body['started_utc'], (first, body)
+            assert code == 204 and body is None, (code, body)
+            first = check_result(root, api)
             assert time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(int(before))) <= first['started_utc']
-            check_result(root, api, first['started_utc'])
-
-            # Two starts at once: the second is refused while the first runs, or it ran after it.
-            codes = [api.post('/upload-stats')[0], api.post('/upload-stats')[0]]
-            assert codes[0] == 202 and codes[1] in (202, 409), codes
-            again = wait_settled(api)
-            assert again['status'] == 'DONE', again
-            check_result(root, api, again['started_utc'])
-
-            # Cancelling right after a start either stops it (old result kept) or, when the job already
-            # finished, finds it idle and deletes the result.
-            kept = again['started_utc']
-            assert api.post('/upload-stats')[0] == 202
-            code, body, _ = api.post('/upload-stats/cancel')
-            assert code == 200 and body['status'] in ('DONE', 'NONE'), body
-            if body['status'] == 'DONE':
-                assert body['last_outcome'] == 'cancelled' and body['started_utc'] == kept, body
-                check_result(root, api, kept)
-            else:
-                check_error(api.get('/upload-stats'), 404)
-                assert api.post('/upload-stats')[0] == 202
-            final = wait_settled(api)
-            assert final['status'] == 'DONE', final
-            persisted = final['started_utc']
+            (root / 'upload_stats.dat.tmp').mkdir()
+            (root / 'upload_stats.dat.tmp' / 'blocker').touch()
+            check_error(api.post('/upload-stats'), 500)
+            assert api.get('/upload-stats')[:2] == (200, first)
+            (root / 'upload_stats.dat.tmp' / 'blocker').unlink()
+            (root / 'upload_stats.dat.tmp').rmdir()
+            assert api.post('/upload-stats')[0] == 204
+            persisted = check_result(root, api)
 
         # The stored result survives a restart.
         with start(binary, root, ports) as (proc, ec):
             wait_listening(rest_port, proc)
             api = Api(rest_port)
-            assert status(api)['status'] == 'DONE' and status(api)['started_utc'] == persisted
-            # Cancel while idle deletes the result.
-            code, body, _ = api.post('/upload-stats/cancel')
-            assert code == 200 and body['status'] == 'NONE' and body['started_utc'] is None, body
-            assert not (root / 'upload_stats.dat').exists()
-            check_error(api.get('/upload-stats'), 404)
+            assert check_result(root, api) == persisted
     print('REST API upload stats checks passed')
 
 

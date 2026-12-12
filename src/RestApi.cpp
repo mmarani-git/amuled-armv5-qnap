@@ -490,11 +490,11 @@ using Handler = RestApi::Response (*)(const RestApi::Request &);
 // shared-file or waiting-client lists.
 enum class RouteKind
 {
-	Login,     // POST, verified off the Asio threads, no token required
-	CachedGet, // GET, rendered on the main thread, cached ~1 s, token required
-	Command,   // POST/DELETE, run on the main thread, never cached, token required
-	Direct     // run on the Asio thread, never cached, token required; the handler is
-		   // thread-safe and touches no daemon state (larger responses allowed)
+	Login,      // POST, verified off the Asio threads, no token required
+	CachedGet,  // GET, rendered on the main thread, cached ~1 s, token required
+	Command,    // POST/DELETE, run on the main thread, never cached, token required
+	Direct,     // thread-safe handler on Asio, larger responses allowed
+	UploadStats // waits for a sliced calculation without blocking the main or Asio threads
 };
 
 struct Route
@@ -517,10 +517,8 @@ constexpr Route kRoutes[] = {
 	{ "/search", http::verb::get, RouteKind::CachedGet, &RestApi::SearchGet },
 	{ "/search", http::verb::post, RouteKind::Command, &RestApi::SearchStart },
 	{ "/search", http::verb::delete_, RouteKind::Command, &RestApi::SearchStop },
-	{ "/upload-stats/status", http::verb::get, RouteKind::Direct, &RestApi::UploadStatsStatus },
 	{ "/upload-stats", http::verb::get, RouteKind::Direct, &RestApi::UploadStatsGet },
-	{ "/upload-stats", http::verb::post, RouteKind::Command, &RestApi::UploadStatsStart },
-	{ "/upload-stats/cancel", http::verb::post, RouteKind::Command, &RestApi::UploadStatsCancel },
+	{ "/upload-stats", http::verb::post, RouteKind::UploadStats, nullptr },
 };
 constexpr std::size_t kRouteCount = sizeof(kRoutes) / sizeof(kRoutes[0]);
 
@@ -912,6 +910,9 @@ private:
 				{},
 				"application/json",
 				UploadStats::kMaxResultBytes);
+		} else if (route->kind == RouteKind::UploadStats) {
+			request.body = req.body();
+			HandleUploadStats(std::move(request));
 		} else {
 			request.body = req.body();
 			HandleCommand(*route, std::move(request));
@@ -958,6 +959,43 @@ private:
 		});
 	}
 
+	void HandleUploadStats(RestApi::Request request)
+	{
+		if (!request.body.empty() || !request.query.empty()) {
+			return Reply(400, ErrorBody("this command takes no parameters"), m_keepAlive);
+		}
+		const std::uint64_t seq = ++m_sequence;
+		ArmHandoffTimer(seq, 504, "upload stats calculation timed out", std::chrono::seconds(310));
+		wxTheApp->CallAfter([st = m_state, callback = MakeCallback(seq)] {
+			if (st->stopped) {
+				callback(nullptr);
+				return;
+			}
+			auto reply = [callback](unsigned status, const char *message) {
+				auto result = std::make_shared<Rendered>();
+				result->status = status;
+				if (message) {
+					result->body = ErrorBody(message);
+				}
+				callback(result);
+			};
+			bool alreadyRunning = false;
+			if (!UploadStats::Start(alreadyRunning, [reply](const std::string &outcome) {
+				    if (outcome.empty()) {
+					    reply(204, nullptr);
+				    } else if (outcome == "timeout") {
+					    reply(504, "upload stats calculation timed out");
+				    } else {
+					    reply(500, "upload stats calculation failed");
+				    }
+			    })) {
+				reply(alreadyRunning ? 409 : 500,
+					alreadyRunning ? "an upload stats calculation is already running"
+						       : "cannot start the upload stats calculation");
+			}
+		});
+	}
+
 	void OnRendered(std::uint64_t seq, const std::shared_ptr<const Rendered> &value)
 	{
 		if (seq != m_sequence || m_closed) {
@@ -985,9 +1023,12 @@ private:
 
 	// Bounds how long a request may wait for the main thread. A reply that arrives later is
 	// ignored because the sequence number has moved on.
-	void ArmHandoffTimer(std::uint64_t seq, unsigned status, std::string message)
+	void ArmHandoffTimer(std::uint64_t seq,
+		unsigned status,
+		std::string message,
+		std::chrono::seconds timeout = kHandoffTimeout)
 	{
-		m_timer.expires_after(kHandoffTimeout);
+		m_timer.expires_after(timeout);
 		m_timer.async_wait([self = shared_from_this(), seq, status, message = std::move(message)](
 					   beast::error_code ec) {
 			if (ec || seq != self->m_sequence || self->m_closed) {

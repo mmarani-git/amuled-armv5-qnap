@@ -60,12 +60,12 @@ untrusted origin.)
 * **Upload stats** (`#/upload-stats`): all-time upload statistics of the shared files that have
   uploaded at least one byte. Nothing is calculated until **Calculate upload stats** is pressed;
   a spinner shows while the daemon works (the previous result stays visible). The start time of
-  the calculation behind the shown result is printed above the list. **Cancel** stops a running
-  calculation (the previous result is kept) or, after confirmation, deletes the stored result. A
-  calculation is stopped after 5 minutes. Each file is a card with its name, size, total
+  the calculation behind the shown result is printed above the list. A calculation is stopped
+  after 5 minutes. Each file is a card with its name, size, total
   uploaded, requests, upload ratio (uploaded / size), accepted requests, last upload and shared
   since (UTC). **Sort** (top right) picks any of these fields, ascending or descending; the default
-  is total uploaded, descending. Sizes use 1024-based B/KB/MB/GB/TB with two decimals.
+  is total uploaded, descending. The sorting field appears first on each card. Sizes use
+  1024-based B/KB/MB/GB/TB with two decimals.
 
 Navigation uses top tabs and hash routes, works with the keyboard, marks the current tab with
 `aria-current`, moves focus to the view heading on a change and announces action results in an
@@ -84,12 +84,12 @@ The daemon is meant to run on small machines, so the UI asks for as little as po
 | `GET /downloads` | every 3 s, only on the Downloads view |
 | `GET /uploads` | every 3 s, only on the Uploads view |
 | `GET /search` | every 2 s, only on the Search view and only while a search runs (one request when the view opens) |
-| `GET /upload-stats/status` | once when the Upload stats view opens, then every 3 s only while a calculation runs |
-| `GET /upload-stats` | on the Upload stats view, only when a new result exists (60 s timeout) |
+| `GET /upload-stats` | when the Upload stats view opens and after a calculation (60 s timeout) |
+| `POST /upload-stats` | only when Calculate is pressed (320 s timeout) |
 
-Nothing is requested while the tab is hidden (`document.visibilityState`); when it becomes visible
+Polling stops while the tab is hidden (`document.visibilityState`); when it becomes visible
 again every active poll runs at once. A poll never starts while its previous request is still in
-flight. Every request has a timeout (15 s, login 90 s). After a network error the UI shows
+flight. Requests time out after 15 s, except login (90 s) and upload stats as noted above. After a network error the UI shows
 "Connection lost, retrying", backs off exponentially (6, 12, 24, then 30 s) and returns to the
 normal rhythm on the first success; on `503` it honours `Retry-After`. All timers stop on logout.
 The server caches each answer for one second, so polling faster would not help.

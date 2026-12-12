@@ -122,11 +122,8 @@ def fixture(binary, root, count):
         # The on-demand upload stats walk the whole share list in slices; they must finish, not time out.
         started = time.monotonic()
         code, body, _ = api.post('/upload-stats')
-        assert code == 202, (code, body)
-        state = wait_until(lambda: (s := api.get('/upload-stats/status')[1])['status'] != 'IN PROGRESS' and s,
-                           'the upload stats', timeout=330, interval=0.2)
+        assert code == 204, (code, body)
         result['upload_stats_s'] = time.monotonic() - started
-        assert state['status'] == 'DONE' and state['last_outcome'] is None, state
         code, stats, _ = api.get('/upload-stats')
         assert code == 200 and stats['count'] == len(stats['files']), (code, stats)
     return result

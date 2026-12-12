@@ -560,17 +560,15 @@ td .actions {
 	overflow-wrap: anywhere;
 }
 
-.ustat-size {
-	margin: 0 0 0.5rem;
-	font-size: 1.6rem;
-	font-weight: 700;
-}
-
 .ustat-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: 0.75rem 1rem;
 	margin: 0;
+}
+
+.ustat-sort-field {
+	grid-column: 1 / -1;
 }
 
 .ustat-grid dt {
@@ -587,6 +585,7 @@ td .actions {
 	margin: 0;
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
 }
 
 @media (max-width: 480px) {
