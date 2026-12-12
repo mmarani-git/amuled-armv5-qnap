@@ -70,6 +70,7 @@ unset NAS_PASSWORD
 cmp -s "$scratch/libgcc_s.so.1" "$deps/nas-abi/libgcc_s.so.1" ||
 	fail "NAS ABI library differs from the prepared input; refusing to build."
 
+umask 022
 commit=$(git -C "$root" rev-parse --short=12 HEAD)
 state=clean
 [[ -z $(git -C "$root" status --porcelain) ]] || state=dirty

@@ -42,6 +42,8 @@ class LocalQpkgBuildTest(unittest.TestCase):
             path = self.deps / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(contents)
+            if name.startswith(("libstdcxx-", "libatomic-")):
+                path.chmod(0o755)
         manifest = self.deps / "local-build-inputs/inputs.sha256"
         manifest.write_text("".join(
             f"{hashlib.sha256(contents).hexdigest()}  {name}\n"
@@ -65,6 +67,8 @@ esac
 """)
         self._executable(self.tools / "ssh", """\
 [ "$SSH_ASKPASS_REQUIRE" = force ] || exit 1
+[ "$(stat -c %a "$SSH_ASKPASS")" = 700 ] || exit 1
+[ "$(stat -c %a "$(dirname "$SSH_ASKPASS")")" = 700 ] || exit 1
 [ "$("$SSH_ASKPASS")" = "$TEST_PASSWORD" ] || exit 1
 [ "${TEST_SSH_FAIL:-0}" = 0 ] || exit 1
 printf '%s' "${TEST_ABI:-target-abi}"
@@ -73,6 +77,7 @@ printf '%s' "${TEST_ABI:-target-abi}"
 [ "${TEST_BUILD_FAIL:-0}" = 0 ] || exit 1
 mkdir -p "$2/src"
 printf 'new-daemon' > "$2/src/amuled"
+chmod 755 "$2/src/amuled"
 """)
         self._executable(self.source / "packaging/ts212/qpkg/build.sh", """\
 mkdir "$4"
@@ -119,6 +124,19 @@ cp "$3/bin/amuled" "$4/result.qpkg"
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("checksum", result.stderr.lower())
         self.assertFalse(list(self.deps.glob("local-qpkg-*")))
+
+    def test_bundle_is_accessible_to_service_account(self):
+        result = self.run_script()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        output, = self.deps.glob("local-qpkg-*")
+        bundle = output / "private-bundle"
+        for name in ("", "bin", "lib", "certs", "bin/amuled",
+                     "lib/libstdc++.so.6", "lib/libatomic.so.1"):
+            with self.subTest(path=name):
+                self.assertEqual((bundle / name).stat().st_mode & 0o777, 0o755)
+        self.assertEqual((bundle / "certs/ca-certificates.crt").stat().st_mode & 0o777,
+                         0o644)
+        self.assertEqual((output / "qpkg").stat().st_mode & 0o777, 0o755)
 
     def test_ssh_failure_does_not_build_or_expose_password(self):
         result = self.run_script(TEST_SSH_FAIL="1")
