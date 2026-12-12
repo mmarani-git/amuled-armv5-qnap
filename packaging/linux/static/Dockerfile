@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 #
-# Fully static aMule daemon (musl/Alpine) — self-contained amuled, amulecmd
-# and amuleapi binaries with no runtime shared-library dependencies. Feature
+# Fully static aMule daemon (musl/Alpine), with no runtime shared-library
+# dependencies. Feature
 # set: UPnP, IP2Country (GeoIP), BFD backtraces, NLS, and wxWebRequest
 # downloads. The monolithic GUI is intentionally excluded: wxGTK dlopen()s
 # loader/theme/input-method modules, so it cannot be meaningfully static.
@@ -120,8 +120,11 @@ RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
         -DCMAKE_BUILD_TYPE=Release \
         -DBUILD_MONOLITHIC=OFF \
         -DBUILD_DAEMON=ON \
-        -DBUILD_AMULECMD=ON \
-        -DBUILD_AMULEAPI=ON \
+        -DBUILD_AMULECMD=OFF \
+        -DBUILD_AMULEAPI=OFF \
+        -DBUILD_REMOTEGUI=OFF \
+        -DBUILD_ED2K=OFF \
+        -DENABLE_MEDIA_PROBE=OFF \
         -DENABLE_UPNP=ON \
         -DENABLE_IP2COUNTRY=ON \
         -DENABLE_BFD=ON \
@@ -133,15 +136,13 @@ RUN export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/usr/lib/pkgconfig \
         -DCMAKE_DISABLE_FIND_PACKAGE_CURL=ON \
         -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++" \
         -DCMAKE_CXX_STANDARD_LIBRARIES="$(pkg-config --static --libs libcurl)" \
- && cmake --build build-static -j"$(nproc)" \
+ && cmake --build build-static --target amuled -j"$(nproc)" \
  && mkdir -p /out \
- && for b in amuled amulecmd amuleapi amule-media-probe; do \
-        cp "$(find build-static -type f -name "$b" | head -1)" /out/; \
-    done \
- && strip /out/amuled /out/amulecmd /out/amuleapi /out/amule-media-probe
+ && cp build-static/src/amuled /out/ \
+ && strip /out/amuled
 
 # Sanity gate: fail the build unless each binary is a static executable.
-RUN for b in amuled amulecmd amuleapi amule-media-probe; do \
+RUN for b in amuled; do \
         file "/out/$b"; \
         ldd "/out/$b" 2>&1 | grep -qE "Not a valid dynamic program|not a dynamic executable" \
           || { echo "FAIL: $b is dynamically linked"; ldd "/out/$b"; exit 1; }; \

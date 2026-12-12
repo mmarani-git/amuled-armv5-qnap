@@ -1,8 +1,8 @@
 # Installing aMule from binaries
 
-Pre-built binaries are the simplest way to run aMule on Linux,
-macOS, and Windows. Native packages for every supported platform
-ship on the [Releases page][rel].
+This fork publishes a Linux x86-64 static `amuled` tarball and a source
+archive. The other platform packages described below refer to upstream
+releases or locally built packages, not this fork's CI outputs.
 
 For building from source, see [INSTALL.md](INSTALL.md).
 
@@ -82,15 +82,12 @@ automatically.
 
 ### Static binaries (headless)
 
-A self-contained tarball for running aMule without a desktop: a
-NAS, a VPS, a container, or any Linux too old or too minimal to
-satisfy the AppImage. The binaries are built against musl and
-linked fully static, so they depend on no shared library at all -
-not wxWidgets, not Boost, not Crypto++, not even libc. Both `x64`
-and `arm64` builds are published.
+A self-contained Linux x86-64 tarball for running `amuled` without a desktop.
+The daemon is linked fully static against musl and needs no shared libraries.
+It is not an ARM or QNAP TS-212 build.
 
-1. Download `aMule-<version>-Linux-<arch>-static.tar.gz` from the
-   [Releases page][rel].
+1. Download `aMule-<version>-Linux-x64-static.tar.gz` from this fork's
+   releases.
 2. Unpack and run:
 
    ```sh
@@ -99,24 +96,11 @@ and `arm64` builds are published.
    ./amuled
    ```
 
-What is in it:
-
-* `amuled` - the headless daemon.
-* `amulecmd` - the command-line client, for driving the daemon.
-* `amuleapi` - the REST + SSE daemon, which also serves the Web UI.
-* `amule-media-probe` - the helper `amuled` runs to read the length,
-  bitrate, codec and tags of shared media files. Keep it next to
-  `amuled`.
-* `amuleapi-static/` - the Web UI itself. `amuleapi` finds it next
-  to its own executable, so keep it beside the binary; moving or
-  renaming that directory leaves the API answering `/api/v1` and
-  nothing on `/`.
-
-What is **not** in it: the GUIs (`amule`, `amulegui`). This track
-is daemon, CLI and API only. To drive it
-from a desktop, run `amulegui` from any other package on your own
-machine and point it at this daemon over External Connect, or open
-the Web UI that `amuleapi` serves.
+The tarball contains `amuled` and license notices, but no GUI, command-line
+client, `amuleapi`, or media-probe helper. Media metadata extraction is
+disabled. The daemon includes its own opt-in REST API and embedded Web UI;
+see [WEB_UI.md](WEB_UI.md). External Connect remains available for clients
+built separately.
 
 State lives in `~/.aMule/` exactly as it does for every other
 package, so a static daemon picks up an existing config, shared
@@ -352,18 +336,10 @@ with native installs and other package formats on the same machine.
 
 ### Linux static tarball
 
-The one package that needs no path advice: `amuled`, `amulecmd`
-and `amuleapi` sit together in the directory you unpacked, and
-none of them resolve anything through `$PATH`. Run them from there
-with `./amuled`, or put that directory on your `$PATH` yourself.
+Run the daemon from its extracted directory or put it on your `$PATH`.
 
 ```sh
-./amuled                      # start the daemon
-./amulecmd                    # drive it from the CLI
-./amuleapi                    # REST API + Web UI on http://localhost:4713
+./amuled
 ```
 
-`amuleapi` serves the bundled Web UI from `amuleapi-static/` next
-to the binary, so no extra download is needed for the web
-interface. See [QUICKSTART-AMULEAPI.md](QUICKSTART-AMULEAPI.md)
-for its first-run setup.
+See [WEB_UI.md](WEB_UI.md) for the daemon's embedded Web UI setup.

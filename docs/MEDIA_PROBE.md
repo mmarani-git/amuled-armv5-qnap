@@ -1,7 +1,7 @@
 # Bundled media metadata extraction
 
 The core launches `amule-media-probe`. It looks next to its own executable first
-(the Windows, macOS, AppImage and static bundles, and the build tree, where the
+(some Windows, macOS and AppImage bundles, and the build tree, where the
 macOS `aMule.app` gets a copy after each link), then at the installed
 `libexec/amule/amule-media-probe`, relative to its own folder. It never searches
 `PATH`: the helper is internal, so installs keep it out of `bin`. The helper
@@ -27,7 +27,7 @@ change it is `400 read_only_field`. The old path, Browse and Detect controls are
 removed. When the core has no helper (built with `-DENABLE_MEDIA_PROBE=OFF`, or
 installed without it), the toggle and the "Re-extract media metadata" actions
 stay visible but disabled, and amuleapi reports `files.media_metadata_available`
-as `false`. EC tag `EC_TAG_FILES_MEDIA_METADATA_AVAILABLE` carries this to
+as `false`. This fork's static Linux daemon is built without the helper. EC tag `EC_TAG_FILES_MEDIA_METADATA_AVAILABLE` carries this to
 remote GUIs; an older core sends nothing, and the controls stay enabled there. A
 re-extract request that still arrives is refused with a reason (EC and REST) or
 a log line (the monolithic GUI).
@@ -160,17 +160,10 @@ rather than repeating a broken launch for every hostile input.
 native runners. `MediaProbeHelper` and `MediaProbeHostile` verify useful extraction
 and malformed-input handling under the production restrictions. Core
 `MediaProbeEnvTest` verifies crash, timeout, setup-error, partial-reply and output
-failure containment, with no failed result published. The dedicated **Media
-probe restrictions** workflow runs the standalone checks on Linux x86-64/arm64,
-macOS Intel and Windows ARM64, with static musl on x86-64, ARM64 and native
-i386. Build CI covers Linux x86-64, macOS ARM64 and Windows x64. The manual
-**Media probe Linux CPU validation** workflow cross-builds static helpers and
-boots full Debian kernels for armel, armhf, ppc64el, riscv64 and s390x. Guest
-provisioning uses user emulation; restriction tests run only inside the full VM,
-without host shares or network access. These jobs explicitly report optional
-FFmpeg fixtures as skipped. A scheduled or queued job is not verification;
-consult its completed results for the exact revision. Packaged-runtime checks
-remain necessary because installed loaders, outer sandboxes and signing differ.
+failure containment, with no failed result published. This fork's CI does not
+build the helper or run its dedicated cross-platform workflows. These tests
+remain available for local helper builds. Packaged-runtime checks remain
+necessary because installed loaders, outer sandboxes and signing differ.
 
 ## Supported formats
 

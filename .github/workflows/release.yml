@@ -1,5 +1,5 @@
-# Release — produces a draft GitHub Release with every platform's
-# artifact attached. Two entry points, both ending in the same draft:
+# Release — produces a draft GitHub Release with the Linux static daemon and source
+# artifacts attached. Two entry points, both ending in the same draft:
 #
 #   1. One-click (workflow_dispatch): a maintainer opens Actions →
 #      Release → Run workflow, picks the branch to release from, and
@@ -20,8 +20,8 @@
 # `0.0.0-fork-test` — the tag and the draft Release land on the fork,
 # not upstream.
 #
-# Before the draft is created, the release job asserts that all twelve
-# expected platform assets are present, so a half-built matrix can never
+# Before the draft is created, the release job asserts that both
+# expected assets are present, so a half-built matrix can never
 # silently produce a draft that's missing a platform.
 #
 # Output is always a draft so a maintainer can review the asset list
@@ -128,6 +128,8 @@ jobs:
     name: Build artifacts
     needs: prepare-tag
     uses: ./.github/workflows/packaging.yml
+    with:
+      ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
 
   source-bundle:
     name: Build source bundle with pre-rendered manpages
@@ -136,6 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
           fetch-depth: 0
 
       - name: Resolve tag
@@ -217,32 +220,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Pull only the final per-platform artifacts. The intermediate
-      # macos-app-arm64 / macos-app-x86_64 .app trees are inputs to the
-      # lipo merge job and don't belong on the Release page.
-      - name: Download AppImages
-        uses: actions/download-artifact@v8
-        with:
-          pattern: appimage-*
-          path: dist/
-          merge-multiple: true
-      - name: Download Flatpaks
-        uses: actions/download-artifact@v8
-        with:
-          pattern: flatpak-*
-          path: dist/
-          merge-multiple: true
-      - name: Download macOS Universal2 .dmg
-        uses: actions/download-artifact@v8
-        with:
-          name: macos-universal2
-          path: dist/
-      - name: Download Windows portable zips
-        uses: actions/download-artifact@v8
-        with:
-          pattern: windows-*
-          path: dist/
-          merge-multiple: true
       - name: Download Linux static daemon tarballs
         uses: actions/download-artifact@v8
         with:
@@ -267,11 +244,12 @@ jobs:
         # with an unexpected filename (so the glob below finds nothing).
         run: |
           set -euo pipefail
+          shopt -s nullglob
           fail=0
           check() {
             local label="$1" expected="$2" glob="$3" n
-            # shellcheck disable=SC2086 -- intentional glob expansion
-            n=$(ls -1 dist/$glob 2>/dev/null | wc -l | tr -d ' ')
+            local matches=(dist/$glob)
+            n=${#matches[@]}
             if [ "$n" -ne "$expected" ]; then
               echo "::error::${label}: expected ${expected}, found ${n} (dist/${glob})"
               fail=1
@@ -279,18 +257,14 @@ jobs:
               echo "ok: ${label} (${n}/${expected})"
             fi
           }
-          check "Linux AppImage (x86_64 + aarch64)" 2 'aMule-*-Linux-*.AppImage'
-          check "Linux Flatpak (x86_64 + aarch64)"  2 'aMule-*-Linux-*.flatpak'
-          check "macOS Universal2 .dmg"             1 'aMule-*-macOS-universal2.dmg'
-          check "Windows portable .zip (x64 + arm64)" 2 'aMule-*-Windows-*.zip'
-          check "Windows installer .exe (x64 + arm64)" 2 'aMule-*-Windows-Setup-*.exe'
-          check "Linux static daemon (x86_64 + aarch64)" 2 'aMule-*-Linux-*-static.tar.gz'
-          check "Source bundle"                     1 'aMule-*-src.tar.gz'
+          check "Linux static daemon (x86_64)" 1 'aMule-*-Linux-x64-static.tar.gz'
+          check "Source bundle"               1 'aMule-*-src.tar.gz'
+          check "All release files"           2 '*'
           if [ "$fail" -ne 0 ]; then
             echo "::error::Artifact manifest incomplete — refusing to assemble the draft Release."
             exit 1
           fi
-          echo "All 12 expected release artifacts present."
+          echo "Both expected release artifacts present."
 
       - name: Create draft Release
         env:

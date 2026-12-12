@@ -67,15 +67,17 @@ env:
   cmake_common_config_flags: |-
     -B build \
     -DCMAKE_BUILD_TYPE=Debug \
-    -DBUILD_ALC=YES \
-    -DBUILD_ALCC=YES \
-    -DBUILD_AMULECMD=YES \
-    -DBUILD_CAS=YES \
+    -DBUILD_ALC=NO \
+    -DBUILD_ALCC=NO \
+    -DBUILD_AMULECMD=NO \
+    -DBUILD_AMULEAPI=NO \
+    -DBUILD_CAS=NO \
     -DBUILD_DAEMON=YES \
-    -DBUILD_WXCAS=YES \
-    -DBUILD_ED2K=YES \
-    -DBUILD_MONOLITHIC=YES \
-    -DBUILD_REMOTEGUI=YES \
+    -DENABLE_MEDIA_PROBE=NO \
+    -DBUILD_WXCAS=NO \
+    -DBUILD_ED2K=NO \
+    -DBUILD_MONOLITHIC=NO \
+    -DBUILD_REMOTEGUI=NO \
     -DBUILD_TESTING=YES \
     -DENABLE_NLS=YES \
     -DENABLE_UPNP=YES
@@ -140,7 +142,7 @@ jobs:
     #   - https://gh.io/supported-runners-and-hardware-resources
     #   - https://gh.io/using-larger-runners (GitHub.com only)
     # Consider using larger runners or machines with greater resources for possible analysis time improvements.
-    runs-on: ${{ (matrix.language == 'swift' && 'macos-26') || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     permissions:
       # required for all workflows
       security-events: write

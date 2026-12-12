@@ -95,16 +95,17 @@ env:
     -B build \
     -DCMAKE_BUILD_TYPE=Debug \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=YES \
-    -DBUILD_ALC=YES \
-    -DBUILD_ALCC=YES \
-    -DBUILD_AMULECMD=YES \
-    -DBUILD_AMULEAPI=YES \
-    -DBUILD_CAS=YES \
+    -DBUILD_ALC=NO \
+    -DBUILD_ALCC=NO \
+    -DBUILD_AMULECMD=NO \
+    -DBUILD_AMULEAPI=NO \
+    -DBUILD_CAS=NO \
     -DBUILD_DAEMON=YES \
-    -DBUILD_WXCAS=YES \
-    -DBUILD_ED2K=YES \
-    -DBUILD_MONOLITHIC=YES \
-    -DBUILD_REMOTEGUI=YES \
+    -DENABLE_MEDIA_PROBE=NO \
+    -DBUILD_WXCAS=NO \
+    -DBUILD_ED2K=NO \
+    -DBUILD_MONOLITHIC=NO \
+    -DBUILD_REMOTEGUI=NO \
     -DBUILD_TESTING=YES \
     -DENABLE_NLS=YES \
     -DENABLE_UPNP=YES \
@@ -112,8 +113,7 @@ env:
     -DENABLE_ALL_EXPERIMENTAL=YES
 
 jobs:
-  # Whole-tree Tier-1 gate: the bug-oriented checks in .clang-tidy must report
-  # zero warnings anywhere under src/.
+  # Tier-1 gate for the configured daemon and test translation units.
   clang-tidy-full:
     name: clang-tidy (whole tree, Tier-1)
     runs-on: ubuntu-24.04
@@ -165,7 +165,7 @@ jobs:
           # miss; keep it pinned to the LLVM_VERSION we validated against.
           CTCACHE_CLANG_TIDY: clang-tidy-${{ env.LLVM_VERSION }}
         run: |
-          # Analyze every src/ translation unit except the generated lexers
+          # Analyze configured src/ translation units except the generated lexers
           # and parsers, and src/extern, which carries a Checks: '-*'
           # .clang-tidy of its own.
           #
@@ -241,24 +241,14 @@ jobs:
         id: base
         env:
           CI_EVENT_NAME: ${{ github.event_name }}
-          CI_REPOSITORY: ${{ github.repository }}
           CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
           if [ "$CI_EVENT_NAME" = "pull_request" ]; then
             # The event base can predate the target of the checked merge.
             base="$(git rev-parse HEAD^1)"
           else
-            def="$CI_DEFAULT_BRANCH"
-            remote=origin
-            if [ "$CI_REPOSITORY" != amule-org/amule ]; then
-              # A fork's default branch may be stale, and GitHub lists the
-              # frozen amule-project/amule as parent of older forks. Compare
-              # with upstream, as the PR will.
-              def=master
-              remote="$GITHUB_SERVER_URL/amule-org/amule.git"
-            fi
             # A failed fetch must fail the check, not silently narrow its scope.
-            git fetch --no-tags "$remote" "+refs/heads/$def:refs/remotes/ci-base/target"
+            git fetch --no-tags origin "+refs/heads/$CI_DEFAULT_BRANCH:refs/remotes/ci-base/target"
             base="$(git merge-base HEAD refs/remotes/ci-base/target)"
           fi
           test -n "$base"
