@@ -159,6 +159,7 @@ Transfer rates, session and total bytes, active uploads.
 .TP
 .B GET /downloads
 Part files in the download queue (at most 200, completed ones excluded): hash, name, size, completed size, speed, status, sources, priority.
+The estimated time remaining (eta_seconds) uses the smoothed download rate and is null when unknown or the file is completing.
 .TP
 .B POST /downloads
 \fB{"hash":"<32 hex>"}\fR adds a file from an open search result.

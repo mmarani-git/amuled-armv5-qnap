@@ -29,7 +29,7 @@ from UploadSlotScopeIntegrationTest import OP_ACCEPTUPLOADREQ, Peer
 STATUSES = {'downloading', 'waiting', 'paused', 'stopped', 'hashing', 'completing', 'error',
             'insufficient_space', 'allocating', 'completed', 'unknown'}
 DOWNLOAD_FIELDS = {'hash', 'name', 'size', 'completed_size', 'speed', 'status', 'sources',
-                   'transferring_sources', 'priority'}
+                   'transferring_sources', 'priority', 'eta_seconds'}
 RESULT_FIELDS = {'hash', 'name', 'size', 'sources', 'complete_sources'}
 RESULT_COUNT = 120
 
@@ -108,6 +108,8 @@ def check_download(item):
     for key in ('size', 'completed_size', 'speed', 'sources', 'transferring_sources'):
         assert type(item[key]) is int and item[key] >= 0, item
     assert item['priority'] in {'auto', 'very_low', 'low', 'normal', 'high', 'very_high'}, item
+    eta = item['eta_seconds']
+    assert eta is None or (type(eta) is int and eta >= 0), item
 
 
 def downloads(api):
@@ -183,6 +185,7 @@ def case_downloads(binary, root):
         item = found[active.hex()]
         assert item['name'] == 'active.bin' and item['size'] == 1 << 20 and item['completed_size'] == 0, item
         assert item['status'] in ('waiting', 'downloading', 'paused', 'hashing'), item
+        assert item['eta_seconds'] is None, item  # Offline: no rate to estimate from.
         # Awkward bytes in a name: still strict UTF-8 JSON (Api.call decoded it strictly), quotes
         # and backslashes survive, and the invalid bytes were replaced or repaired.
         assert found[weird.hex()]['name'].startswith('q"uo\\te <'), found[weird.hex()]['name']

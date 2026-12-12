@@ -139,11 +139,13 @@ Part files in the download queue; finished downloads are not listed.
 ```
 {"total":1,"truncated":false,"downloads":[{"hash":"…","name":"…","size":N,
   "completed_size":N,"speed":N,"status":"downloading","sources":N,
-  "transferring_sources":N,"priority":"normal"}]}
+  "transferring_sources":N,"priority":"normal","eta_seconds":N}]}
 ```
 `status` is one of `downloading`, `waiting`, `paused`, `stopped`, `hashing`,
 `completing`, `allocating`, `insufficient_space`, `error`, `unknown`. `priority` is
-`auto`, `very_low`, `low`, `normal`, `high` or `very_high`. At most 200 items (and
+`auto`, `very_low`, `low`, `normal`, `high` or `very_high`. `eta_seconds` is the
+estimated time left in whole seconds, using the smoothed download rate as in amulegui.
+It is `null` when there is no estimate or the file is completing. At most 200 items (and
 about 40 KiB); `total` is the real count and `truncated` says the list was cut.
 
 ### `POST /downloads`

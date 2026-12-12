@@ -5,7 +5,7 @@
 #
 #, fuzzy
 msgid ""
-msgstr "Project-Id-Version: PACKAGE VERSION\nPOT-Creation-Date: 2026-12-12 00:02+0000\nPO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\nLast-Translator: FULL NAME <EMAIL@ADDRESS>\nLanguage-Team: LANGUAGE <LL@li.org>\nLanguage: \nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
+msgstr "Project-Id-Version: PACKAGE VERSION\nPOT-Creation-Date: 2026-12-12 22:19+0100\nPO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\nLast-Translator: FULL NAME <EMAIL@ADDRESS>\nLanguage-Team: LANGUAGE <LL@li.org>\nLanguage: \nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\n"
 
 #. type: TH
 #: amule.1.in
@@ -1036,7 +1036,7 @@ msgstr ""
 
 #. type: Plain text
 #: amuled.1.in
-msgid "Part files in the download queue (at most 200, completed ones excluded): hash, name, size, completed size, speed, status, sources, priority."
+msgid "Part files in the download queue (at most 200, completed ones excluded): hash, name, size, completed size, speed, status, sources, priority.  The estimated time remaining (eta_seconds) uses the smoothed download rate and is null when unknown or the file is completing."
 msgstr ""
 
 #. type: TP

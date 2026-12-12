@@ -1,6 +1,6 @@
 // The downloads view: the download queue with pause, resume and cancel.
 import { confirmDialog, el, reconcile, setLongText, setText } from '../dom.js';
-import { formatBytes, formatPercent, formatRate, humanStatus, percent } from '../format.js';
+import { formatBytes, formatEta, formatPercent, formatRate, humanStatus, percent } from '../format.js';
 
 const PAUSED = new Set(['paused', 'stopped']);
 
@@ -11,7 +11,7 @@ export function mount(root, ctx) {
 	const more = el('p', { class: 'notice-line', hidden: true });
 	const table = el('table', { class: 'grid downloads' },
 		el('caption', { class: 'sr-only', text: 'Download queue' }),
-		el('thead', {}, el('tr', {}, ...['Name', 'Size', 'Progress', 'Speed', 'Status', 'Sources', 'Priority', 'Actions']
+		el('thead', {}, el('tr', {}, ...['Name', 'Size', 'Progress', 'Speed', 'Status', 'Sources', 'ETA', 'Actions']
 			.map((h) => el('th', { scope: 'col', text: h })))),
 		tbody);
 	const wrap = el('div', { class: 'table-wrap', hidden: true }, table);
@@ -31,14 +31,14 @@ export function mount(root, ctx) {
 		const p = {
 			name, bar, barText, toggle, cancel,
 			size: cell('Size'), speed: cell('Speed'), status: cell('Status'),
-			sources: cell('Sources'), priority: cell('Priority'),
+			sources: cell('Sources'), eta: cell('ETA'),
 		};
 		row.parts = p;
 		row.dataset.hash = item.hash;
 		toggle.addEventListener('click', () => act(row, PAUSED.has(row.item.status) ? 'resume' : 'pause'));
 		cancel.addEventListener('click', () => cancelItem(row));
 		row.append(el('td', { class: 'name', 'data-label': 'Name' }, name), p.size, cell('Progress', bar, barText), p.speed, p.status, p.sources,
-			p.priority, cell('Actions', el('div', { class: 'actions' }, toggle, cancel)));
+			p.eta, cell('Actions', el('div', { class: 'actions' }, toggle, cancel)));
 		return row;
 	}
 
@@ -56,7 +56,7 @@ export function mount(root, ctx) {
 		setText(p.status, humanStatus(item.status));
 		p.status.dataset.status = item.status;
 		setText(p.sources, `${item.transferring_sources} / ${item.sources}`);
-		setText(p.priority, humanStatus(item.priority));
+		setText(p.eta, item.status === 'completing' ? '' : formatEta(item.eta_seconds));
 		setText(p.toggle, paused ? 'Resume' : 'Pause');
 		p.toggle.setAttribute('aria-label', `${paused ? 'Resume' : 'Pause'} ${item.name}`);
 		p.cancel.setAttribute('aria-label', `Cancel ${item.name}`);

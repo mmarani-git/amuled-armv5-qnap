@@ -74,6 +74,23 @@ export function formatSeconds(seconds) {
 	return s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`;
 }
 
+export function formatEta(seconds) {
+	if (!Number.isInteger(seconds) || seconds < 0) {
+		return 'Unknown';
+	}
+	const pad = (n) => String(n).padStart(2, '0');
+	const minutes = Math.floor(seconds / 60);
+	const hours = Math.floor(minutes / 60);
+	if (minutes === 0) {
+		return `${pad(seconds)} s`;
+	}
+	if (hours === 0) {
+		return `${minutes}:${pad(seconds % 60)} min`;
+	}
+	const mm = pad(minutes % 60);
+	return hours < 24 ? `${hours}:${mm} h` : `${Math.floor(hours / 24)} d ${pad(hours % 24)}:${mm} h`;
+}
+
 export function humanStatus(status) {
 	return String(status ?? 'unknown').replace(/_/g, ' ');
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-	formatBytes, formatPercent, formatRate, formatRatio, formatSeconds, formatSize2, formatUtc, humanStatus, parseCount, parseSize, percent,
+	formatBytes, formatEta, formatPercent, formatRate, formatRatio, formatSeconds, formatSize2, formatUtc, humanStatus, parseCount, parseSize, percent,
 } from '../../webui/format.js';
 
 test('formatBytes uses binary units and sensible precision', () => {
@@ -67,6 +67,17 @@ test('small helpers', () => {
 	assert.equal(formatSeconds(75), '1 min 15 s');
 	assert.equal(humanStatus('insufficient_space'), 'insufficient space');
 	assert.equal(humanStatus(undefined), 'unknown');
+});
+
+test('formatEta follows amulegui duration thresholds', () => {
+	assert.equal(formatEta(null), 'Unknown');
+	assert.equal(formatEta(0), '00 s');
+	assert.equal(formatEta(59), '59 s');
+	assert.equal(formatEta(61), '1:01 min');
+	assert.equal(formatEta(3599), '59:59 min');
+	assert.equal(formatEta(3600), '1:00 h');
+	assert.equal(formatEta(86399), '23:59 h');
+	assert.equal(formatEta(86400), '1 d 00:00 h');
 });
 
 test('formatSize2 switches unit at each 1024 boundary and keeps two decimals', () => {

@@ -4,7 +4,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule\n"
-"POT-Creation-Date: 2026-12-12 00:02+0000\n"
+"POT-Creation-Date: 2026-12-12 22:19+0100\n"
 "PO-Revision-Date: 2026-10-07 16:31+0000\n"
 "Last-Translator: Sebastiano Pistore <SebastianoPistore.info@protonmail.ch>\n"
 "Language-Team: \n"
@@ -1056,7 +1056,7 @@ msgstr ""
 
 #. type: Plain text
 #: amuled.1.in
-msgid "Part files in the download queue (at most 200, completed ones excluded): hash, name, size, completed size, speed, status, sources, priority."
+msgid "Part files in the download queue (at most 200, completed ones excluded): hash, name, size, completed size, speed, status, sources, priority.  The estimated time remaining (eta_seconds) uses the smoothed download rate and is null when unknown or the file is completing."
 msgstr ""
 
 #. type: TP

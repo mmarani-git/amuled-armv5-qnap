@@ -37,7 +37,9 @@ untrusted origin.)
   bytes, active uploads, downloading sources, waiting clients and whether Kad is connected
   (text plus a coloured dot).
 * **Downloads** (`#/downloads`): the download queue with name, size, progress, speed, status,
-  sources (transferring / total) and priority. Pause or Resume and Cancel per item. **Cancel
+  sources (transferring / total) and ETA. As in amulegui, the estimate uses the smoothed
+  download rate; it shows Unknown when unavailable and is blank while the file is completing.
+  Pause or Resume and Cancel per item. **Cancel
   asks for confirmation in an in-page dialog because it deletes the partial data.** When the
   daemon caps the list a notice shows how many are hidden.
 * **Uploads** (`#/uploads`): the number of active uploads and the file, rate and session total

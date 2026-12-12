@@ -264,6 +264,13 @@ Response DownloadsList(const Request &req)
 		w.Field("sources", f->GetSourceCount());
 		w.Field("transferring_sources", f->GetTransferingSrcCount());
 		w.Field("priority", DownloadPriority(*f));
+		const auto eta = f->GetStatus() == PS_COMPLETING ? -1 : f->getTimeRemaining();
+		w.Key("eta_seconds");
+		if (eta >= 0) {
+			w.Uint(eta);
+		} else {
+			w.Null();
+		}
 		w.EndObject();
 	}
 	w.EndArray();
