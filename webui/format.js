@@ -79,3 +79,35 @@ export function humanStatus(status) {
 }
 
 export const HASH_PATTERN = /^[0-9a-f]{32}$/;
+
+// Size with two decimals in the largest 1024-based unit below the value: B, KB, MB, GB, TB.
+export function formatSize2(value) {
+	if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+		return '–';
+	}
+	if (value < 1024) {
+		return `${Math.round(value)} B`;
+	}
+	const units = ['KB', 'MB', 'GB', 'TB'];
+	let n = value / 1024;
+	let unit = 0;
+	while (n >= 1024 && unit < units.length - 1) {
+		n /= 1024;
+		unit++;
+	}
+	return `${n.toFixed(2)} ${units[unit]}`;
+}
+
+// Uploaded bytes per byte of file, two decimals.
+export function formatRatio(uploaded, size) {
+	if (!(size > 0) || typeof uploaded !== 'number' || !(uploaded >= 0)) {
+		return '–';
+	}
+	return (uploaded / size).toFixed(2);
+}
+
+// "2026-12-11T19:03:40Z" -> "2026-12-11 19:03"; anything else -> "–".
+export function formatUtc(value) {
+	const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}):\d{2}Z$/.exec(String(value ?? ''));
+	return match ? `${match[1]} ${match[2]}` : '–';
+}

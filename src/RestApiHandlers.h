@@ -1,8 +1,8 @@
 // Copyright (c) 2026 aMule Team
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Request handlers of the embedded REST API. Every handler runs on the daemon's main thread, is
-// bounded by a small constant or by the download queue, and never iterates the shared files or
-// the waiting-client list. No Boost types here.
+// Request handlers of the embedded REST API. Every handler runs on the daemon's main thread unless
+// noted, is bounded by a small constant or by the download queue, and never iterates the shared
+// files or the waiting-client list. No Boost types here.
 #ifndef RESTAPIHANDLERS_H
 #define RESTAPIHANDLERS_H
 
@@ -34,6 +34,9 @@ Response UploadsList(const Request &);
 Response SearchGet(const Request &);
 Response SearchStart(const Request &);
 Response SearchStop(const Request &);
+
+// The stored result is read on an Asio thread.
+Response UploadStatsGet(const Request &);
 
 // Frees the REST-owned search. Called on shutdown, while the search list still exists.
 void ReleaseSearch();

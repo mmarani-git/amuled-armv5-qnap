@@ -10,6 +10,8 @@
 #include "config.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -28,6 +30,7 @@
 #include "SearchList.h"
 #include "SharedFileList.h"
 #include "Statistics.h"
+#include "UploadStatsJob.h"
 #include "UploadQueue.h"
 #include "updownclient.h"
 #include "kademlia/kademlia/Kademlia.h"
@@ -695,6 +698,33 @@ Response SearchStop(const Request &req)
 void ReleaseSearch()
 {
 	CloseOwnedSearch();
+}
+
+Response UploadStatsGet(const Request &req)
+{
+	if (!req.body.empty() || !req.query.empty()) {
+		return Error(400, "this endpoint takes no parameters");
+	}
+	std::FILE *f = std::fopen(UploadStats::ResultPath().c_str(), "rb");
+	if (!f) {
+		return Error(404, "no upload stats available");
+	}
+	std::string body;
+	char buf[16384];
+	std::size_t n;
+	while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
+		if (body.size() + n > UploadStats::kMaxResultBytes) {
+			std::fclose(f);
+			return Error(500, "upload stats file too large");
+		}
+		body.append(buf, n);
+	}
+	const bool failed = std::ferror(f) != 0;
+	std::fclose(f);
+	if (failed) {
+		return Error(500, "cannot read the upload stats file");
+	}
+	return { 200, std::move(body) };
 }
 
 } // namespace RestApi

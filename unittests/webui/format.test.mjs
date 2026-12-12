@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { formatBytes, formatPercent, formatRate, formatSeconds, humanStatus, parseCount, parseSize, percent } from '../../webui/format.js';
+import {
+	formatBytes, formatPercent, formatRate, formatRatio, formatSeconds, formatSize2, formatUtc, humanStatus, parseCount, parseSize, percent,
+} from '../../webui/format.js';
 
 test('formatBytes uses binary units and sensible precision', () => {
 	assert.equal(formatBytes(0), '0 B');
@@ -65,4 +67,35 @@ test('small helpers', () => {
 	assert.equal(formatSeconds(75), '1 min 15 s');
 	assert.equal(humanStatus('insufficient_space'), 'insufficient space');
 	assert.equal(humanStatus(undefined), 'unknown');
+});
+
+test('formatSize2 switches unit at each 1024 boundary and keeps two decimals', () => {
+	assert.equal(formatSize2(0), '0 B');
+	assert.equal(formatSize2(1023), '1023 B');
+	assert.equal(formatSize2(1024), '1.00 KB');
+	assert.equal(formatSize2(1024 ** 2 - 1), '1024.00 KB');
+	assert.equal(formatSize2(1024 ** 2), '1.00 MB');
+	assert.equal(formatSize2(1.5 * 1024 ** 3), '1.50 GB');
+	assert.equal(formatSize2(4.7 * 1024 ** 3), '4.70 GB');
+	assert.equal(formatSize2(1024 ** 4), '1.00 TB');
+	assert.equal(formatSize2(2048 * 1024 ** 4), '2048.00 TB');
+	for (const bad of [-1, NaN, null, undefined, '5']) {
+		assert.equal(formatSize2(bad), '–');
+	}
+});
+
+test('formatRatio divides uploaded by size with two decimals', () => {
+	assert.equal(formatRatio(92, 100), '0.92');
+	assert.equal(formatRatio(322, 100), '3.22');
+	assert.equal(formatRatio(1, 3), '0.33');
+	assert.equal(formatRatio(0, 10), '0.00');
+	assert.equal(formatRatio(5, 0), '–');
+	assert.equal(formatRatio(undefined, 10), '–');
+});
+
+test('formatUtc shows date and minutes of an ISO UTC time', () => {
+	assert.equal(formatUtc('2026-12-11T19:03:40Z'), '2026-12-11 19:03');
+	for (const bad of [null, undefined, '', '2026-12-11', '2026-12-11T19:03:40+01:00']) {
+		assert.equal(formatUtc(bad), '–');
+	}
 });

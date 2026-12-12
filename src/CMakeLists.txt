@@ -295,6 +295,7 @@ if (BUILD_DAEMON)
 		amuled.cpp
 		RestApi.cpp
 		RestApiHandlers.cpp
+		UploadStatsJob.cpp
 		${CMAKE_CURRENT_BINARY_DIR}/webui_assets.cpp
 	)
 

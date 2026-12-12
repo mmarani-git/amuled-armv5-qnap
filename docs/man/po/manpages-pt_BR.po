@@ -5,7 +5,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: aMule man pages\n"
-"POT-Creation-Date: 2026-12-08 10:56+0000\n"
+"POT-Creation-Date: 2026-12-12 00:02+0000\n"
 "PO-Revision-Date: 2026-11-21 09:21+0000\n"
 "Last-Translator: Marcelo Roberto Jimenez <mrjimenez@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Portuguese (Brazil) <https://hosted.weblate.org/projects/amule/application-man-pages/pt_BR/>\n"
@@ -1100,6 +1100,17 @@ msgstr ""
 #. type: Plain text
 #: amuled.1.in
 msgid "One API-owned search at a time: start it with B<{\"q\":\"...\"}> plus optional B<network> (kad, global, local), B<type>, B<min_size>, B<max_size> and B<min_sources>; read its results in pages with B<offset> and B<limit>; stop and free it."
+msgstr ""
+
+#. type: TP
+#: amuled.1.in
+#, no-wrap
+msgid "B<POST /upload-stats>, B<GET /upload-stats>"
+msgstr ""
+
+#. type: Plain text
+#: amuled.1.in
+msgid "All-time upload statistics of shared files that uploaded at least one byte. POST waits until calculation finishes (204), refusing a concurrent calculation (409) and stopping after 5 minutes. The calculation reads bounded slices and writes I<upload_stats.dat.tmp> in the configuration directory; on success it replaces I<upload_stats.dat>. The previous result remains on failure. GET returns that file, including the calculation start time, name, size, uploaded bytes, requests, accepted requests, last upload and shared-since times."
 msgstr ""
 
 #. type: Plain text

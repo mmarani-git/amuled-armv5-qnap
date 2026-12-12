@@ -4,7 +4,7 @@
 #ifndef GEOIP_COUNTRY_CACHE_H
 #define GEOIP_COUNTRY_CACHE_H
 
-#include "NetworkAddress.h"
+#include "../NetworkAddress.h"
 
 #include <cstdint>
 #include <iterator>
