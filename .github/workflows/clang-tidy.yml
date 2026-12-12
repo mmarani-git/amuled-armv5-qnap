@@ -113,8 +113,7 @@ env:
     -DENABLE_ALL_EXPERIMENTAL=YES
 
 jobs:
-  # Whole-tree Tier-1 gate: the bug-oriented checks in .clang-tidy must report
-  # zero warnings anywhere under src/.
+  # Tier-1 gate for the configured daemon and test translation units.
   clang-tidy-full:
     name: clang-tidy (whole tree, Tier-1)
     runs-on: ubuntu-24.04
@@ -166,7 +165,7 @@ jobs:
           # miss; keep it pinned to the LLVM_VERSION we validated against.
           CTCACHE_CLANG_TIDY: clang-tidy-${{ env.LLVM_VERSION }}
         run: |
-          # Analyze every src/ translation unit except the generated lexers
+          # Analyze configured src/ translation units except the generated lexers
           # and parsers, and src/extern, which carries a Checks: '-*'
           # .clang-tidy of its own.
           #
