@@ -32,7 +32,7 @@ loopback address and use an SSH tunnel or a TLS reverse proxy, or accept that th
 token cross your LAN in clear text. EC and `amulegui` keep working unchanged.
 
 ## Build from source
-Install the prerequisites in [the upstream build guide](docs/INSTALL.md).
+Install the prerequisites in [the upstream build guide](docs/INSTALL.md), including CMake 3.18 or newer.
 For a native daemon-only build, from the repository root:
 
 ```sh

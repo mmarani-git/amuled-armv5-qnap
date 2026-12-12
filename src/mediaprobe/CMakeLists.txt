@@ -1,6 +1,6 @@
 # Also usable standalone for helper tests.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  cmake_minimum_required(VERSION 3.12)
+  cmake_minimum_required(VERSION 3.18)
   project(AMuleMediaProbe LANGUAGES CXX)
   option(BUILD_TESTING "Build tests" ON)
   enable_testing()

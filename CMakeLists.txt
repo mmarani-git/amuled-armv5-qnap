@@ -1,6 +1,6 @@
-# 3.12 is tested in CI (the "CMake minimum version" job in ccpp.yml): raising
+# 3.18 is tested in CI (the "CMake minimum version" job in ccpp.yml): raising
 # this needs that job updated, and lowering it needs the code to allow it.
-cmake_minimum_required (VERSION 3.12...3.31)
+cmake_minimum_required (VERSION 3.18...3.31)
 
 # ClientVersion.h stays the one place to bump; the macOS bundles' Info.plist reads PROJECT_VERSION.
 file (STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/src/include/common/ClientVersion.h" _amule_version_lines
