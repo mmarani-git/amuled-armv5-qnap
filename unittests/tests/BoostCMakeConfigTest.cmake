@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.12)
+cmake_minimum_required(VERSION 3.18)
 
 # A Boost picked with -DBoost_DIR must reach every target's compile. The fixture
 # exposes only Boost_INCLUDE_DIRS, as Boost's config package does.
@@ -22,7 +22,7 @@ write_basic_package_version_file("${_prefix}/BoostConfigVersion.cmake"
 	VERSION 1.74.0 COMPATIBILITY AnyNewerVersion)
 
 file(WRITE "${_source}/CMakeLists.txt" [=[
-cmake_minimum_required(VERSION 3.12)
+cmake_minimum_required(VERSION 3.18)
 project(BoostConfigTest LANGUAGES CXX)
 set(MIN_BOOST_VERSION 1.74)
 include("${AMULE_SOURCE_DIR}/cmake/boost.cmake")

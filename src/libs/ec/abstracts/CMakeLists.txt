@@ -1,4 +1,4 @@
-cmake_minimum_required (VERSION 3.10...3.31)
+cmake_minimum_required (VERSION 3.18...3.31)
 MESSAGE (STATUS "Generating ${HEADER_FILE}")
 FILE (READ License.abstract LICENSE_TEXT)
 # Quote the variable in both replacements: unquoted, CMake expands it as a

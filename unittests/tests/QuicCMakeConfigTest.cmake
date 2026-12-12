@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.18)
 
 # Standalone option-logic test: configures a stub project that includes only
 # cmake/options.cmake. No host toolchain or third-party libraries are required.
@@ -21,7 +21,7 @@ endif()
 set (_stub_dir "${TEST_BINARY_DIR}/quic-option-stub")
 file(MAKE_DIRECTORY "${_stub_dir}")
 file(WRITE "${_stub_dir}/CMakeLists.txt" [=[
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.18)
 project(QuicOptionStub LANGUAGES NONE)
 include("${AMULE_SOURCE_DIR}/cmake/options.cmake")
 get_directory_property(_defs COMPILE_DEFINITIONS)

@@ -7,7 +7,7 @@ following packages:
 
 | Package   | Minimum version | Notes                             |
 | --------- | --------------- | --------------------------------- |
-| CMake     | 3.12            |                                   |
+| CMake     | 3.18            |                                   |
 | zlib      | 1.2.3           |                                   |
 | wxWidgets | 3.2.0           | 3.2 branch or newer               |
 | Crypto++  | 8.1             | classic or cryptopp-modern        |
@@ -162,7 +162,7 @@ Common `-D` options (`YES` / `NO` unless noted otherwise):
 | `ENABLE_MEDIA_PROBE`     | ON      | build the `amule-media-probe` helper (own container parsers, no dependencies), installed to `libexec/amule` (`bin` on Windows); `OFF` omits media extraction |
 | `ENABLE_VERSION_CHECK`   | ON      | compile in the in-app new-version check (startup notification, the "Check for new version at startup" preference, and the About dialog's "Check for updates" button). Packagers shipping aMule via an OS package manager want `OFF`, so nothing contacts GitHub and the distro's package manager owns updates |
 | `USE_SYSTEM_PICOJSON`    | OFF     | use a system-installed `picojson.h` instead of the bundled copy           |
-| `DOWNLOAD_AND_BUILD_DEPS` | OFF    | download and build missing dependencies. Needs Git and CMake 3.14       |
+| `DOWNLOAD_AND_BUILD_DEPS` | OFF    | download and build missing dependencies. Needs Git                       |
 
 Sharing and using file repair hashes (AICH) over Kad is enabled by default
 whenever `KadProtocol10` has not been saved in `amule.conf`, including

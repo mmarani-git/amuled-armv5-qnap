@@ -375,15 +375,14 @@ jobs:
 
   # Configures with the oldest CMake that CMakeLists.txt declares, so the floor stays
   # true. Configure only: the build itself does not depend on the CMake version.
-  # Every option is on, so each CMake file is read. -B and -S arrived in 3.13, hence
-  # the cd.
+  # Every option is on, so each CMake file is read.
   cmake_minimum_version:
     name: CMake minimum version (configure only)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      CMAKE_MIN: 3.12.4
-      CMAKE_MIN_SHA256: 486edd6710b5250946b4b199406ccbf8f567ef0e23cfe38f7938b8c78a2ffa5f
+      CMAKE_MIN: 3.18.6
+      CMAKE_MIN_SHA256: 87136646867ed65e935d6bacd44d52a740c448ad0806f6897d8c3d47ce438c8b
     steps:
       - uses: actions/checkout@v7
       - name: install deps
