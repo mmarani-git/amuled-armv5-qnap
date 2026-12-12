@@ -1,0 +1,26 @@
+# Keep the historical workflow name until the base branch's CI gate no longer
+# expects it. This check does not build the retired media-probe helper.
+name: Media probe restrictions
+
+on:
+  push:
+    paths:
+      - '.github/workflows/media-probe.yml'
+      - 'packaging/linux/build.sh'
+      - 'packaging/linux/tests/test_static_bundle.py'
+  pull_request:
+    paths:
+      - '.github/workflows/media-probe.yml'
+      - 'packaging/linux/build.sh'
+      - 'packaging/linux/tests/test_static_bundle.py'
+
+permissions:
+  contents: read
+
+jobs:
+  daemon-bundle:
+    name: Daemon-only bundle staging
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -m unittest discover -s packaging/linux/tests -p test_static_bundle.py -v
