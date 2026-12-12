@@ -8,15 +8,17 @@ It can be built for the ARMv5 architecture.
 
 GitHub CI builds only the Linux x86-64 daemon. Releases provide a static
 `amuled` tarball and a source archive; other platform packaging recipes remain
-available for local builds. The static daemon does not include media metadata
-extraction.
+available for local builds but are NOT tested nor mantained. The static daemon
+does not include media metadata extraction.
 
 ## Embedded REST API and web UI
 `amuled` has an opt-in, lightweight HTTP layer built in (no separate process, off by
 default). It exists because EC's full update (`EC_OP_GET_UPDATE`) builds state for every
 shared file, which makes a small NAS swap heavily. The embedded API never iterates shared
 files, so its cost does not grow with the library: the REST scaling test shows the same
-latency and memory with 20 and 30,000 shared files.
+latency and memory with 20 and 30,000 shared files. This is completely distinct from the
+`amuleapi` module, which being based on EC suffers for this behavior. This is currently tracked
+as [issue 2841](https://github.com/amule-org/amule/issues/2841) on the original amule-org/amule. 
 
 - **REST API**: login (token), stats, downloads (list, add, pause, resume, cancel), active
   uploads and one active search with paged results. See [docs/REST_API.md](docs/REST_API.md).
@@ -79,7 +81,7 @@ private runtime libraries, CA bundle, QPKG, or deployment; audit the ELF and
 dependency closure before installing it. The legacy NAS runtime has an
 unresolved year-2038 limitation.
 
-### Windows x64 remote GUI
+### Windows x64 remote GUI (NO MORE MANTAINED)
 
 Install [MSYS2](https://www.msys2.org/) and open its **CLANG64** shell.
 Update MSYS2 as directed by its installer, then install the GUI build tools:
@@ -166,7 +168,9 @@ The package uses a private CA bundle that must be kept current.
 
 ## EC and amulegui
 EC and amulegui are still part of the project, although this fork was created exactly to get rid of them, due to the
-inefficiency of certain EC operations. 
+inefficiency of certain EC operations. But the gui is not tested nor exercised: 
+it is still part of the project only to avoid issues when porting changes from the original 
+project to this one.
 
 EC (External Connections) is aMule's remote-control protocol. Use an
 `amulegui` built from a compatible revision; the 3.2.0 release does not support
