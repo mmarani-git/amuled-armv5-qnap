@@ -1,5 +1,154 @@
 # TS-212 build-host experiment
 
+## Local QPKG build
+
+`build-qpkg.sh` in the repository root builds the daemon and QPKG from the
+prepared dependency tree and checks the NAS's `libgcc_s.so.1` against that
+tree. It does not install or restart anything on the NAS. This requires Linux,
+Podman, OpenSSH, Python 3, Git, `sha256sum`, `nice`, `ionice` and the existing
+prepared inputs. The tested directory is `~/amuled-ts212-build`; it is not a
+verified recipe for recreating the dependencies from source. The build checks
+for at least 512 MiB of free space on the input filesystem; larger builds may
+need more.
+
+```sh
+export TS212_DEPENDENCY_ROOT="$HOME/amuled-ts212-build"
+export NAS_USERNAME=admin
+export NAS_IP=192.0.2.1  # Replace with the NAS address.
+./build-qpkg.sh
+```
+
+Set `NAS_PASSWORD` in the environment or enter it at the hidden prompt. Missing
+username and address are also prompted for. SSH requires an already trusted
+host key; it does not automatically accept an unknown or changed key. An
+environment password may be visible to privileged or same-user processes on
+a shared host. Do not commit credentials, NAS configuration, or this input
+tree. The script's password helper is private and removed on exit.
+
+The prepared tree must contain the directories listed below, the extracted
+QDK 2.5.3 at `qdk-2.5.3-host/extracted/usr/share/QDK`, and the CA bundle at
+`private-bundle-0.4.1/certs/ca-certificates.crt`. Its `local-build-inputs/`
+contains `inputs.sha256` and `inputs.links` for the prepared files and
+symlinks, `buildhost-image-id`, `installed-packages.txt`, and the archived
+`buildhost.oci.tar` image. Preserve these files together; a missing image is
+loaded from the archive and its ID is checked before use. The checksums record
+the prepared state; they do not prove the provenance or licensing of inputs.
+Changing inputs or the image requires a deliberate, verified replacement of
+the inventory, not merely editing the checksums to hide a mismatch. See
+[Preserving and restoring the prepared inputs](#preserving-and-restoring-the-prepared-inputs)
+before relying on this directory for future builds.
+
+Each invocation creates a new `local-qpkg-*` directory under the input root,
+with the daemon build, fresh private bundle, QPKG, and build manifest. The
+package retains `0.4.1` metadata but its filename and manifest identify it as a
+local build and record the source commit and worktree state. It is not the
+published 0.4.1 release. A dirty source tree is identified but is not captured
+in full; preserve the source changes separately. The image and prepared
+dependencies make repeat builds possible without rebuilding them, but neither
+a clean-room nor a bit-for-bit reproducible build is established.
+
+## Preserving and restoring the prepared inputs
+
+The prepared dependencies are not in Git, and `build-qpkg.sh` does not create
+them. To recover the same inputs if the directory is lost, first make a backup
+on a separate filesystem or machine. The following Bash commands archive only
+the required input paths, including the image and inventories; they do not
+include previous daemon builds or QPKG outputs. Stop any builds or other changes
+to the input tree first. The backup can contain NAS-derived files and other
+sensitive data: keep it private and do not publish it without reviewing
+provenance and licenses.
+
+Set `TS212_DEPENDENCY_ROOT` to the existing tree and `TS212_BACKUP_DIR` to a
+**new**, private directory outside that tree. Its parent must already exist.
+These commands require GNU `tar`, `realpath`, `sha256sum`, `nice` and `ionice`:
+
+```bash
+set -euo pipefail
+root=$(realpath -e -- "${TS212_DEPENDENCY_ROOT:?Set TS212_DEPENDENCY_ROOT}")
+backup=$(realpath -m -- "${TS212_BACKUP_DIR:?Set TS212_BACKUP_DIR}")
+case "$backup/" in "$root/"*) echo "Backup must be outside the input tree" >&2; exit 1 ;; esac
+
+# Check the prepared snapshot before archiving it.
+(
+  cd "$root"
+  sha256sum --quiet -c local-build-inputs/inputs.sha256
+  while IFS=$'\t' read -r link expected; do
+    [[ -L $link && $(readlink -- "$link") == "$expected" ]] || {
+      echo "Input symlink changed: $link" >&2; exit 1;
+    }
+  done < local-build-inputs/inputs.links
+)
+
+umask 077
+mkdir -m 700 -- "$backup"  # Refuses to overwrite an existing backup.
+paths=(
+  qnap-sdk-extract/opt/cross-project/arm/marvell/arm-none-linux-gnueabi/libc
+  libstdcxx-threaded-v3/stage/usr libatomic-arm-build-v2/.libs
+  wx-arm-build-v4/stage/target cryptopp-target
+  zlib-arm-build zlib-source/zlib-1.4 curl-arm-build-v2 curl-source/curl-8.23.0
+  openssl-arm-build-v2/stage/target pcre2-arm-build boost-target-headers
+  maxminddb-arm-build/stage/target/maxminddb nas-abi/libgcc_s.so.1
+  qdk-2.5.3-host/extracted/usr/share/QDK qdk-2.5.3-host/extracted/usr/bin/qpkg_encrypt
+  private-bundle-0.4.1/certs/ca-certificates.crt local-build-inputs
+)
+nice -n 19 ionice -c 3 tar -C "$root" -cf "$backup/ts212-inputs.tar" -- "${paths[@]}"
+(cd "$backup" && sha256sum ts212-inputs.tar > ts212-inputs.tar.sha256 &&
+  sha256sum -c ts212-inputs.tar.sha256)
+```
+
+The archive is uncompressed and needs sufficient free space. Retain the archive
+and checksum together, and keep a trusted checksum separately if integrity
+against tampering matters. This is a backup of prepared binaries, not their
+complete corresponding sources.
+
+To restore, set `TS212_BACKUP_DIR` to that backup and
+`TS212_DEPENDENCY_ROOT` to a **new, nonexistent** directory whose parent
+already exists. Extract only a trusted archive; the commands refuse to overwrite
+an existing tree, preserve symlinks and executable permissions, and verify the
+restored inventory:
+
+```bash
+set -euo pipefail
+backup=$(realpath -e -- "${TS212_BACKUP_DIR:?Set TS212_BACKUP_DIR}")
+root=$(realpath -m -- "${TS212_DEPENDENCY_ROOT:?Set TS212_DEPENDENCY_ROOT}")
+[[ ! -e $root && ! -L $root ]] || { echo "Input directory already exists" >&2; exit 1; }
+(cd "$backup" && sha256sum -c ts212-inputs.tar.sha256)
+umask 077
+mkdir -m 700 -- "$root"
+nice -n 19 ionice -c 3 tar --extract --file="$backup/ts212-inputs.tar" \
+  --directory="$root" --no-same-owner --same-permissions
+(
+  cd "$root"
+  sha256sum --quiet -c local-build-inputs/inputs.sha256
+  while IFS=$'\t' read -r link expected; do
+    [[ -L $link && $(readlink -- "$link") == "$expected" ]] || {
+      echo "Input symlink changed: $link" >&2; exit 1;
+    }
+  done < local-build-inputs/inputs.links
+)
+```
+
+Then run `build-qpkg.sh` with the restored root and NAS credentials. If the
+build-host image is absent, the script loads the archived image. If the image
+tag already exists with a different ID, it stops instead of replacing that tag.
+A restored input snapshot still needs the target NAS and normal artifact checks;
+archive checksums alone do not prove compatibility or trustworthiness.
+
+### If no input backup exists
+
+There is **no verified complete from-scratch recipe** for this tree. The
+[dependency guide](DEPENDENCIES.md) records available source hashes, build
+order, target flags and partial scripts, but the libstdc++, libatomic,
+wxWidgets and other preparation/staging steps are not all captured or
+validated. The NAS supplies its `libgcc_s.so.1`, not the complete
+cross-compiler and dependency stack. Rebuilding the container can also
+produce a different image because its package versions are not fully pinned.
+Recover a trusted prepared tree and image from another backup if possible;
+otherwise the missing steps must be reconstructed and the resulting inputs
+independently validated before creating a new inventory and building a QPKG.
+Do not treat locally regenerated checksums as proof that rebuilt inputs are
+compatible or safe.
+
 ## Building the ARM daemon with prepared dependencies
 
 `build-amuled.sh DEPENDENCY_ROOT BUILD_DIRECTORY` configures and builds the

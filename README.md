@@ -113,6 +113,10 @@ staging directory.
 
 ## QPKG
 
+For a local build using the prepared TS-212 input directory and a reachable NAS,
+see [the local QPKG build instructions](packaging/ts212/README.md#local-qpkg-build).
+The script builds a package but does not deploy it.
+
 Building the daemon and packaging it are separate steps. The QPKG build
 script takes QDK 2.5.3, the QNAP sysroot, a prebuilt verified private bundle
 and a new output directory; it also requires Podman and the build-host image
