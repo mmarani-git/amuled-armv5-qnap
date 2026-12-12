@@ -33,7 +33,6 @@ on:
       - clang-tidy
       - I18n CI
       - Icons CI
-      - Media probe restrictions
     types: [completed]
 
 permissions:

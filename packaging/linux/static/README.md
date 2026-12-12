@@ -1,8 +1,7 @@
 # Fully static aMule daemon (musl/Alpine)
 
-Produces `amuled`, `amulecmd` and `amuleapi` as **fully static** binaries —
-one self-contained file each, with no runtime shared-library dependencies.
-`scp` them to any Linux host of the right architecture and run; nothing to
+Produces `amuled` as a **fully static** binary with no runtime shared-library
+dependencies. `scp` it to a Linux host of the right architecture and run; nothing to
 install.
 
 ```sh
@@ -12,6 +11,7 @@ packaging/linux/build.sh static aarch64
 ```
 
 Output: `dist/aMule-<version>-Linux-<x64|arm64>-static.tar.gz`.
+CI and releases build only the x86-64 variant.
 
 ## What's included
 
@@ -21,7 +21,8 @@ backtraces, **NLS**, and **wxWebRequest** HTTP downloads.
 
 The monolithic **GUI is intentionally excluded** — wxGTK `dlopen()`s
 pixbuf/theme/input-method modules at runtime, so it cannot be meaningfully
-static-linked. This track is daemon-only.
+static-linked. The clients and media-probe helper are also excluded, so media
+metadata extraction is unavailable. The daemon's own Web UI remains embedded.
 
 ## Why musl (Alpine), not glibc
 
@@ -56,4 +57,4 @@ Neither affects the static property:
 
 - **HTTPS needs a CA bundle** present on the host (`/etc/ssl/certs`) for
   certificate verification — that's data, not a library.
-- These are **daemon binaries only**; there is no GUI.
+- The package contains only the daemon and notices; there is no GUI or client.

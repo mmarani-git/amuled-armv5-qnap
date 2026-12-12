@@ -10,7 +10,7 @@ SOURCE = Path(__file__).resolve().parents[3]
 
 
 class StaticBundleTests(unittest.TestCase):
-    def test_static_tarball_includes_media_helper(self):
+    def test_static_tarball_contains_only_daemon_and_notices(self):
         with tempfile.TemporaryDirectory(prefix='amule-static-bundle-') as scratch:
             root = Path(scratch)
             packaging = root / 'packaging' / 'linux'
@@ -60,10 +60,10 @@ fi
             with tarfile.open(archives[0]) as archive:
                 names = {Path(name).relative_to(archive.getnames()[0]).as_posix()
                          for name in archive.getnames()}
-            for name in ('amuled', 'amulecmd', 'amuleapi', 'amule-media-probe',
-                         'licenses/cryptopp/License.txt', 'LICENSE.md', 'THIRDPARTY.md',
-                         'amuleapi-static/index.html'):
+            for name in ('amuled', 'licenses/cryptopp/License.txt', 'LICENSE.md', 'THIRDPARTY.md'):
                 self.assertIn(name, names)
+            for name in ('amulecmd', 'amuleapi', 'amule-media-probe', 'amuleapi-static'):
+                self.assertNotIn(name, names)
 
 
 if __name__ == '__main__':

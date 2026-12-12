@@ -19,7 +19,7 @@ commands:
   flatpak [arch]             produce .flatpak bundle in dist/
                              arch: host (default) | x86_64 | aarch64
   static [arch]              produce a fully static musl daemon tarball
-                             (amuled + amulecmd + amuleapi + amule-media-probe) in dist/
+                             (amuled and notices) in dist/
                              arch: host (default) | x86_64 | aarch64
   validate [arch]            run amuled --version inside a fixed matrix
                              of distro Docker images to catch lib-load
@@ -254,7 +254,7 @@ build_flatpak() {
 }
 
 build_static() {
-    # Fully static amuled/amulecmd/amuleapi (musl/Alpine). Unlike the
+    # Fully static amuled (musl/Alpine). Unlike the
     # AppImage track (toolchain image + docker run over a repo mount), this
     # COPYs the checkout into the build and exports the binaries from a
     # scratch stage via buildx --output. Versions come from versions.env.
@@ -296,7 +296,7 @@ build_static() {
         cache_args+=(--cache-to "type=gha,mode=max,scope=${STATIC_CACHE_SCOPE}")
     fi
 
-    echo "==> Building static binaries (${target_arch}, platform=${docker_platform})"
+    echo "==> Building static daemon (${target_arch}, platform=${docker_platform})"
     docker buildx build \
         --platform "${docker_platform}" \
         -f "${SCRIPT_DIR}/static/Dockerfile" \
@@ -316,11 +316,8 @@ build_static() {
         "${REPO_ROOT}"
 
     # Belt-and-suspenders: the Dockerfile already gates on this, re-check here.
-    local b
-    for b in amuled amulecmd amuleapi amule-media-probe; do
-        file "${outdir}/${b}" | grep -q "statically linked" \
-            || { echo "fatal: ${b} is not statically linked" >&2; exit 1; }
-    done
+    file "${outdir}/amuled" | grep -q "statically linked" \
+        || { echo "fatal: amuled is not statically linked" >&2; exit 1; }
 
     # Filename mirrors the AppImage / Flatpak layout: one tarball per
     # (arch, version) using the x64 / arm64 label (#764).
@@ -328,42 +325,9 @@ build_static() {
     version=$(cd "${REPO_ROOT}" && git describe --tags --always --dirty 2>/dev/null || echo "snapshot")
     local stem="aMule-${version}-Linux-${arch_label}-static"
     mkdir -p "${outdir}/${stem}"
-    for b in amuled amulecmd amuleapi amule-media-probe; do
-        cp "${outdir}/${b}" "${outdir}/${stem}/"
-    done
+    cp "${outdir}/amuled" "${outdir}/${stem}/"
     cp "${REPO_ROOT}/LICENSE.md" "${REPO_ROOT}/docs/THIRDPARTY.md" "${outdir}/${stem}/"
     cp -R "${outdir}/licenses" "${outdir}/${stem}/"
-
-    # The WebUI ships inside this bundle. amuleapi serves no assets of its
-    # own, so a static-binary operator who fetched this tarball had a daemon
-    # that answered /api/v1 and nothing on /, and had to find a separate
-    # download to fix it -- which is why that separate amuleapi-frontend zip
-    # existed and why it no longer needs to. amuleapi finds this copy on its own because it
-    # looks next to its own executable (ResolveDefaultStaticDir), so the
-    # directory name here is load-bearing -- it must stay `amuleapi-static`.
-    local webui="${outdir}/${stem}/amuleapi-static"
-    mkdir -p "${webui}"
-    cp -R "${REPO_ROOT}/src/webapi/static/." "${webui}/"
-
-    # Same guard the frontend-zip job uses: compare against git rather than
-    # spot-checking filenames, so a new view, dictionary or image is covered
-    # the day it lands instead of the day someone remembers to extend a list.
-    local tracked packed
-    tracked=$(cd "${REPO_ROOT}" && git ls-files src/webapi/static | wc -l | tr -d ' ')
-    packed=$(find "${webui}" -type f | wc -l | tr -d ' ')
-    if [ "${packed}" -ne "${tracked}" ]; then
-        echo "fatal: bundled WebUI has ${packed} files, git tracks ${tracked}" >&2
-        exit 1
-    fi
-    # An entry point that cannot load fails in the browser rather than here.
-    local required
-    for required in index.html css/app.css js/app.js; do
-        if [ ! -s "${webui}/${required}" ]; then
-            echo "fatal: bundled WebUI is missing ${required}" >&2
-            exit 1
-        fi
-    done
-    echo "==> Bundled WebUI: ${packed} files"
 
     local tarball="${artifact_dir}/${stem}.tar.gz"
     echo "==> Bundling ${tarball}"

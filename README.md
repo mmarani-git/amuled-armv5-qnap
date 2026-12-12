@@ -6,6 +6,11 @@ This repo was forked from [amule](https://github.com/amule-project/amule) at com
 LightMule can build a QPKG package. The installer supports a fresh installation or reinstall after removal; in-place upgrades are not supported.
 It can be built for the ARMv5 architecture.
 
+GitHub CI builds only the Linux x86-64 daemon. Releases provide a static
+`amuled` tarball and a source archive; other platform packaging recipes remain
+available for local builds. The static daemon does not include media metadata
+extraction.
+
 ## Embedded REST API and web UI
 `amuled` has an opt-in, lightweight HTTP layer built in (no separate process, off by
 default). It exists because EC's full update (`EC_OP_GET_UPDATE`) builds state for every
