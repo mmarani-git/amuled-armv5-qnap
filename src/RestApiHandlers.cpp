@@ -718,19 +718,26 @@ Response UploadStatsGet(const Request &req)
 	}
 	std::string body;
 	char buf[16384];
-	std::size_t n;
-	while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) {
-		if (body.size() + n > UploadStats::kMaxResultBytes) {
-			std::fclose(f);
-			return Error(500, "upload stats file too large");
+	for (;;) {
+		const std::size_t n = std::fread(buf, 1, sizeof(buf), f);
+		if (n > 0) {
+			if (body.size() + n > UploadStats::kMaxResultBytes) {
+				std::fclose(f);
+				return Error(500, "upload stats file too large");
+			}
+			body.append(buf, n);
 		}
-		body.append(buf, n);
+		if (n < sizeof(buf)) {
+			if (std::ferror(f) != 0) {
+				std::fclose(f);
+				return Error(500, "cannot read the upload stats file");
+			}
+			if (std::feof(f) != 0) {
+				break;
+			}
+		}
 	}
-	const bool failed = std::ferror(f) != 0;
 	std::fclose(f);
-	if (failed) {
-		return Error(500, "cannot read the upload stats file");
-	}
 	return { 200, std::move(body) };
 }
 

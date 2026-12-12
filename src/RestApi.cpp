@@ -1144,7 +1144,7 @@ private:
 			if ((f.key == "password" || f.key == "password_md5") &&
 				f.type == RestJson::Field::String) {
 				isDigest = f.key == "password_md5";
-				password = std::move(f.text);
+				password = f.text;
 				Wipe(f.text);
 				return true;
 			}
