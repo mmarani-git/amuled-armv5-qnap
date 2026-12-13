@@ -168,6 +168,81 @@ The package uses a private CA bundle that must be kept current.
 Startup allows a 10-minute readiness wait, with a 10-minute-30-second App Center
 timeout, to accommodate slow disk I/O such as a full SMART test.
 
+### Cleaning up an old or failed installation
+
+The "upgrades are not supported" error can also mean that a failed installation
+left its binaries behind after losing its App Center registration. Do not
+bypass that check or create a registration by hand.
+
+First stop the daemon as described below, wait for shutdown completion and
+process exit, and back up the settings, `known.met`, `known2_64.met`, protected
+control state and previous binary. For example, run this **on your computer**
+to create a private off-NAS backup (choose a new destination filename):
+
+```sh
+(
+  umask 077
+  set -eC
+  ssh admin@NAS_HOST '
+    set -eu
+    base=/mnt/HDA_ROOT/.qpkg/aMuleTS212
+    runtime=$(/usr/local/bin/python "$base/storage.py" root)
+    tar -C /mnt/HDA_ROOT -cf - .config/aMuleTS212 .qpkg/aMuleTS212 \
+      -C "$runtime" config
+  ' > lightmule-before-reinstall.tar
+  tar -tf lightmule-before-reinstall.tar >/dev/null
+)
+```
+
+Proceed only if the backup succeeds. It contains credentials: keep it private
+and never commit or publish it. Downloaded/shared files are not included.
+
+If the package is still registered, remove it through **App Center** before
+reinstalling. If App Center has no entry but the old package directory remains,
+use its generated uninstaller **on the NAS**, as an administrator with root
+privileges, after the backup and with no installation or service operation
+in progress:
+
+```sh
+(
+  set -eu
+  [ -z "$(/sbin/getcfg aMuleTS212 Install_Path -d '' -f /etc/config/qpkg.conf)" ] || {
+    echo "Package is registered; remove it through App Center instead." >&2
+    exit 1
+  }
+  /bin/sh /mnt/HDA_ROOT/.qpkg/aMuleTS212/.uninstall.sh
+)
+```
+
+The uninstaller removes the old binaries and service/boot links, but retains
+the service account, protected control state and runtime data. Do **not**
+delete `/mnt/HDA_ROOT/.config/aMuleTS212`, the runtime configuration directory,
+or the selected storage root (for this NAS, `/share/DatiCondivisi/lightMule`).
+If the uninstaller is missing or fails, inspect the leftovers rather than
+deleting data or forcing removal. Then reinstall the QPKG through App Center.
+
+### Starting the service over SSH
+
+After a successful installation, connect with `ssh admin@NAS_HOST` and run:
+
+```sh
+(
+  set -eu
+  [ "$(/sbin/getcfg aMuleTS212 Install_Path -f /etc/config/qpkg.conf)" = /mnt/HDA_ROOT/.qpkg/aMuleTS212 ] || {
+    echo "Package registration is missing or unexpected; reinstall through App Center." >&2
+    exit 1
+  }
+  /sbin/setcfg aMuleTS212 Enable TRUE -f /etc/config/qpkg.conf
+  /etc/init.d/amuled-ts212.sh start
+)
+```
+
+This enables the package for subsequent boots as well as starting it now.
+Keep the SSH session open until the command returns; it can wait about
+10 minutes for readiness. Follow the log in a second session using the
+commands below. Use the service controller, not the daemon binary directly:
+it supplies the private libraries, service identity and configuration paths.
+
 ### Stopping the service and checking a long shutdown
 
 On the TS-212, shutdown can take several minutes, especially with a large
