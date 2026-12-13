@@ -166,6 +166,50 @@ executables under `/mnt/HDA_ROOT/.qpkg/aMuleTS212`, control state under
 `/mnt/HDA_ROOT/.config/aMuleTS212-runtime`, and downloads on the data volume.
 The package uses a private CA bundle that must be kept current.
 
+### Stopping the service and checking a long shutdown
+
+On the TS-212, shutdown can take several minutes, especially with a large
+shared-file library or heavy swapping. App Center may already show **stopped**
+while `amuled` is still saving state and exiting; that label is not proof that
+the process has exited.
+
+To request a graceful shutdown over SSH, connect as an administrator with
+root privileges and run the installed service controller, not `kill -9`:
+
+```sh
+ssh admin@NAS_HOST
+/etc/init.d/amuled-ts212.sh stop
+```
+
+Keep that SSH session open until the command returns. This stops the daemon
+without changing App Center's enabled/start-at-boot setting. The controller
+waits up to 300 seconds; a timeout does not mean the daemon has finished or
+that its shutdown was cancelled.
+
+In a second SSH session, follow the log from the configured storage root:
+
+```sh
+runtime=$(/usr/local/bin/python /mnt/HDA_ROOT/.qpkg/aMuleTS212/storage.py root) &&
+  tail -f "$runtime/logs/amuled.log"
+```
+
+Look for **new timestamps for this shutdown**: `Now, exiting main app...`,
+`aMule OnExit: Terminating core.`, and eventually `aMule shutdown completed.`
+There may be long gaps between messages. Press Ctrl-C to stop following the
+log (this does not stop the daemon). Check whether the process still exists:
+
+```sh
+ps | grep '[b]in/amuled'
+```
+
+A `D` state in `ps` or `top` means it is waiting on disk/page I/O, not
+necessarily hung. Wait for the completion message **and** process exit before
+restarting or replacing the binary; back up `known.met`, `known2_64.met` and
+settings before doing so. Do not force-kill it while it may be saving metadata.
+If a timed-out App Center stop leaves a `Service control is locked` error,
+verify that both the daemon and any stop controller have exited before
+attempting lock cleanup.
+
 ## EC and amulegui
 EC and amulegui are still part of the project, although this fork was created exactly to get rid of them, due to the
 inefficiency of certain EC operations. But the gui is not tested nor exercised: 
