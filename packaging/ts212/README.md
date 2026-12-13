@@ -505,13 +505,110 @@ overwrite an existing installation. Preserve the completed QPKG and report its
 absolute path if the existing installation or unavailable NAS access prevents
 safe deployment.
 
-The experimental 0.2.0 package supports fresh installation and reinstall
-after removal, but refuses in-place upgrades. It reuses retained state and
-selects an unused service UID/GID on a fresh install. Its installer and
-reinstall were exercised with mocked QTS commands; native App Center
-installation and reboot autostart remain unverified. It binds EC to all IPv4
-interfaces. The old migration script is retained for reference and requires
-explicit trial parameters; it is not used by the new package.
+The package supports fresh installation and reinstall after removal, but
+refuses in-place upgrades. It reuses retained identity and credentials and
+selects an unused service UID/GID on a fresh install. It binds EC to all IPv4
+interfaces. Graceful service stop waits up to 300 seconds; QPKG stop metadata
+allows 330 seconds. The old `migrate-trial.py` is disabled because it creates
+the obsolete runtime layout.
+
+### lightMule storage
+
+The internal package and service identity remain `aMuleTS212` and
+`amuled-svc`. Binaries stay under `/mnt/HDA_ROOT/.qpkg/aMuleTS212` and
+root-only control state stays under `/mnt/HDA_ROOT/.config/aMuleTS212`.
+The protected persistent root selector is
+`/mnt/HDA_ROOT/.config/aMuleTS212/storage-root`: one absolute path followed by
+a newline. `config`, `home`, `logs`, package-owned `Temp` and `Incoming`, and
+`backups` are derived from that root. For this NAS the selected value is
+`/share/DatiCondivisi/lightMule`; a generic package does not contain that
+NAS-specific pointer. If the pointer is absent and retained path/inode markers
+do not select another root, setup uses
+`/mnt/HDA_ROOT/.config/aMuleTS212-runtime`. A present but invalid, unavailable,
+or marker-conflicting pointer fails closed. An absent pointer with retained
+RAID markers also fails closed; after validating that the intended root and
+markers match, explicitly adopt it with:
+
+```sh
+/usr/local/bin/python /mnt/HDA_ROOT/.qpkg/aMuleTS212/storage.py adopt \
+  /share/DatiCondivisi/lightMule
+```
+
+Startup initializes a fresh fallback only when no root or retained data/inode
+markers exist and no stored EC credential or other retained control files are
+present. A matching retained fallback gets its pointer restored without editing
+`amule.conf`. The exact legacy fallback shape (service-owned mode-0700 root
+containing only `config/` and `home/`) is upgraded in place after validating
+owners, ACLs and the configuration file; hashes, settings and credentials are
+left unchanged. Any other unmarked fallback tree fails closed.
+
+The top directory is root-owned, mode 0711; live directories are service-owned,
+mode 0700; `backups` and its contents are root-owned and private. Uninstall
+retains both control state and data. A retained configuration keeps existing
+download paths such as `/share/Download/tmp` and `/share/Download/Incoming`.
+
+Setup and startup validate the selected writable mounted filesystem, owners,
+modes, ACLs and directory identities and reject unexpected child mounts and
+symlinks. QNAP share aliases are accepted; the root need not be under a
+particular share name or RAID device. NAS `getfacl` and Python 2.7 are required;
+missing ACL validation fails closed. The selected share parent must remain
+writable by the trusted NAS user. This retains the accepted risk that another
+local user with write access could rename or replace the root after validation;
+no broad share permission changes are made.
+
+The only new share directory is `lightMule`; no other DatiCondivisi entry is
+traversed, modified, renamed or removed. Migration reads only the known legacy
+runtime/data directories, their package backup sets, the two identified failed
+packages and protected control state. It never removes any source, and does
+not change the share's ownership, permissions or ACLs. Backups can contain
+credentials: do not publish them.
+
+### One-time retained-state migration
+
+Before starting, make and verify an independent off-NAS backup, stop the daemon
+gracefully and confirm shutdown, and ensure the package is not running. Copy
+`storage.py` and `migrate-storage.py` together to a root-only directory on the
+NAS, such as a private subdirectory of the control state. Calculate SHA-256
+for each original local archive on the local machine. On the NAS set `FINAL`
+and `PRE` to those lowercase hashes, and run as root:
+
+```sh
+TOOLS=/mnt/HDA_ROOT/.config/aMuleTS212/migration-tools
+ARCHIVES=/share/DatiCondivisi/lightMule/backups/nas-uninstall-20261213-0003
+/usr/local/bin/python "$TOOLS/migrate-storage.py" --config-source legacy \
+  --archive-dir "$ARCHIVES" --final-sha256 "$FINAL" --pre-stop-sha256 "$PRE" --prepare
+```
+
+Transfer the unchanged local `final-config.tar` and `pre-stop-config.tar` into
+that prepared root-only directory with exclusive creation (`O_EXCL` and
+`O_NOFOLLOW`), mode 0600; never overwrite an existing archive. Then run the
+same command **without** `--prepare`. The helper checks both supplied hashes,
+copies and verifies every regular file, and retains originals. It records
+source provenance and the previous data pointer in private backups. It rejects
+symlinks, hard-linked files, special files, nested mounts, unsafe source
+ownership or write permissions, conflicting destinations and ambiguous path
+settings. Backups have private normalized ownership and modes, not the
+original metadata; restore service ownership when rolling back.
+Before copying, it conservatively requires three times the inventoried source
+and archive sizes plus 64 MiB free.
+This one-time helper requires the inventoried `.amule-ts212-pre-030.Z9nMxB`,
+both `.local-backup-7b9b46b86663-20261212T195334Z` and
+`.local-backup-7b9b46b86663-20261212T195631Z`, and both named failed packages;
+it stops if any is missing.
+If both old configurations exist, explicit `--config-source legacy` or
+`--config-source alternative` is required. An incomplete marker prevents the
+new service from starting; rerun the same command with the same hashes to
+resume. A failed transfer or a conflict must be investigated, not overwritten.
+If preparation was interrupted before the protected target inode was recorded,
+it also stops for inspection rather than adopting an unmanaged directory.
+
+With the daemon stopped and all old sources still present, rerun the command
+with `--verify-only` to compare every retained tree and both archive checksums.
+The helper does not delete sources, including either failed package or any
+historical backup. Before any separately approved space reclamation, verify
+the new daemon, configuration, downloads, restart and backup inventory. Keep
+the independent local backup and a matched old launcher/config for rollback;
+RAID is not an independent backup.
 
 The QDK customization extracts on the protected system partition, avoids
 restoring archive-owner UIDs, and copies the compressed payload at its exact

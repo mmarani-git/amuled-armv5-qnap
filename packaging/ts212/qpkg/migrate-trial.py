@@ -273,6 +273,8 @@ def stop_trial():
 
 
 def main():
+    fail("Trial migration uses the obsolete storage layout; migrate manually "
+         "to the legacy layout only with an older package, then use migrate-storage.py")
     if os.geteuid() != 0:
         fail("Migration must run as root")
     volume = os.open("/share/MD0_DATA", DIR_FLAGS)

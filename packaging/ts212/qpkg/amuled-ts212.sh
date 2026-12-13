@@ -7,8 +7,7 @@ unset LD_PRELOAD LD_LIBRARY_PATH
 
 base=/mnt/HDA_ROOT/.qpkg/aMuleTS212
 state=/mnt/HDA_ROOT/.config/aMuleTS212
-runtime=/mnt/HDA_ROOT/.config/aMuleTS212-runtime
-data_file=$state/data-path
+stop_timeout=300
 boot_id=$(cat /proc/sys/kernel/random/boot_id)
 case "$boot_id" in
 	''|*[!0-9a-f-]*) echo "Cannot determine system boot ID" >&2; exit 1 ;;
@@ -64,14 +63,15 @@ case "${1:-}" in
 			echo "aMule is already running (pid $pid)"
 			exit 0
 		fi
-		if [ ! -f "$data_file" ] || ! IFS= read -r data < "$data_file"; then
-			echo "Missing package data path" >&2
+		/usr/local/bin/python "$base/setup-state.py" startup || {
+			echo "Cannot initialize or validate package storage" >&2
 			exit 1
-		fi
-		case "$data" in
-			/*) ;;
-			*) echo "Invalid package data path" >&2; exit 1 ;;
-		esac
+		}
+		runtime=$(/usr/local/bin/python "$base/storage.py" root) || {
+			echo "Cannot validate package storage" >&2
+			exit 1
+		}
+		data=$runtime
 		rm -f "$pidfile"
 		(
 			trap '' HUP
@@ -86,7 +86,7 @@ case "${1:-}" in
 					exit 1
 				}
 				exec "$1" --config-dir="$2" --log-stdout --disable-fatal >> "$3" 2>&1
-			' sh "$base/bin/amuled" "$runtime/config" "$data/amuled.log"
+			' sh "$base/bin/amuled" "$runtime/config" "$data/logs/amuled.log"
 		) </dev/null &
 		pid=$!
 		printf '%s\n' "$pid" > "$pidfile"
@@ -94,7 +94,7 @@ case "${1:-}" in
 		while ! "$base/bin/run-as-amuled" /usr/local/bin/python "$base/check-ec.py" "$pid"; do
 			if ! kill -0 "$pid" 2>/dev/null; then
 				rm -f "$pidfile"
-				echo "aMule exited during startup; inspect service output and $data/amuled.log" >&2
+				echo "aMule exited during startup; inspect service output and $data/logs/amuled.log" >&2
 				exit 1
 			fi
 			if [ "$tries" -ge 15 ]; then
@@ -121,7 +121,7 @@ case "${1:-}" in
 		fi
 		"$base/bin/run-as-amuled" /bin/kill -INT "$pid"
 		tries=0
-		while kill -0 "$pid" 2>/dev/null && [ "$tries" -lt 30 ]; do
+		while kill -0 "$pid" 2>/dev/null && [ "$tries" -lt "$stop_timeout" ]; do
 			sleep 1
 			tries=$((tries + 1))
 		done

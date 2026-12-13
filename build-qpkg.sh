@@ -19,6 +19,14 @@ available_kb=$(df -Pk "$deps" | awk 'NR == 2 {print $4}')
 	fail "At least 512 MiB of free space is required in the prepared input filesystem."
 version=$(sed -n 's/^QPKG_VER="\([0-9][0-9.]*\)"$/\1/p' "$root/packaging/ts212/qpkg/qpkg.cfg")
 [[ $version =~ ^[0-9]+(\.[0-9]+)*$ ]] || fail "Cannot determine a numeric QPKG version."
+timeouts=$(sed -n 's/^QPKG_TIMEOUT="\([0-9][0-9]*\),\([0-9][0-9]*\)"$/\1 \2/p' \
+	"$root/packaging/ts212/qpkg/qpkg.cfg")
+[[ $timeouts =~ ^[0-9]+\ [0-9]+$ ]] || fail "Cannot determine QPKG timeouts."
+read -r start_timeout stop_timeout <<< "$timeouts"
+service_timeout=$(sed -n 's/^stop_timeout=\([0-9][0-9]*\)$/\1/p' \
+	"$root/packaging/ts212/qpkg/amuled-ts212.sh")
+[[ $service_timeout =~ ^[0-9]+$ && $stop_timeout -gt $service_timeout ]] ||
+	fail "QPKG stop timeout must exceed the service stop budget."
 
 if [[ -z ${NAS_USERNAME:-} ]]; then
 	read -r -p "NAS username: " NAS_USERNAME </dev/tty
@@ -108,6 +116,10 @@ mv -- "${packages[0]}" "$package"
 	printf 'Prepared input manifest SHA-256: '
 	sha256sum "$inputs/inputs.sha256"
 	printf 'Package metadata version: %s (local build, not a release)\n' "$version"
+	printf 'Storage pointer: /mnt/HDA_ROOT/.config/aMuleTS212/storage-root\n'
+	printf 'Missing-pointer default: /mnt/HDA_ROOT/.config/aMuleTS212-runtime (unless retained markers conflict)\n'
+	printf 'Shutdown allowance: service %ss; QPKG start/stop %ss/%ss\n' \
+		"$service_timeout" "$start_timeout" "$stop_timeout"
 	printf 'Package SHA-256: '
 	sha256sum "$package"
 } > "$output/build-manifest.txt"
