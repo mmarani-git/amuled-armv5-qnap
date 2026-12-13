@@ -165,6 +165,8 @@ executables under `/mnt/HDA_ROOT/.qpkg/aMuleTS212`, control state under
 `/mnt/HDA_ROOT/.config/aMuleTS212`, runtime configuration under
 `/mnt/HDA_ROOT/.config/aMuleTS212-runtime`, and downloads on the data volume.
 The package uses a private CA bundle that must be kept current.
+Startup allows a 10-minute readiness wait, with a 10-minute-30-second App Center
+timeout, to accommodate slow disk I/O such as a full SMART test.
 
 ### Stopping the service and checking a long shutdown
 

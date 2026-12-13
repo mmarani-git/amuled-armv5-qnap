@@ -97,7 +97,7 @@ case "${1:-}" in
 				echo "aMule exited during startup; inspect service output and $data/logs/amuled.log" >&2
 				exit 1
 			fi
-			if [ "$tries" -ge 15 ]; then
+			if [ "$tries" -ge 600 ]; then
 				echo "aMule did not open EC on all IPv4 interfaces at port 48072" >&2
 				"$base/bin/run-as-amuled" /bin/kill -INT "$pid" ||
 					echo "Could not stop the failed aMule process (pid $pid)" >&2

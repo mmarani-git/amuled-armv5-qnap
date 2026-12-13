@@ -508,9 +508,11 @@ safe deployment.
 The package supports fresh installation and reinstall after removal, but
 refuses in-place upgrades. It reuses retained identity and credentials and
 selects an unused service UID/GID on a fresh install. It binds EC to all IPv4
-interfaces. Graceful service stop waits up to 300 seconds; QPKG stop metadata
-allows 330 seconds. The old `migrate-trial.py` is disabled because it creates
-the obsolete runtime layout.
+interfaces. Startup allows 600 one-second readiness retries; QPKG start metadata
+allows 630 seconds to leave a margin for service setup. This accommodates slow
+disk I/O, for example during a full SMART test. Graceful service stop waits up
+to 300 seconds; QPKG stop metadata allows 330 seconds. The old `migrate-trial.py`
+is disabled because it creates the obsolete runtime layout.
 
 ### lightMule storage
 

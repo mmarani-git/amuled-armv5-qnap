@@ -84,7 +84,7 @@ mkdir "$4"
 cp "$3/bin/amuled" "$4/result.qpkg"
 """)
         (self.source / "packaging/ts212/qpkg/qpkg.cfg").write_text(
-            'QPKG_VER="0.4.1"\nQPKG_TIMEOUT="90,330"\n')
+            'QPKG_VER="0.4.1"\nQPKG_TIMEOUT="630,330"\n')
         (self.source / "packaging/ts212/qpkg/amuled-ts212.sh").write_bytes(
             (ROOT / "packaging/ts212/qpkg/amuled-ts212.sh").read_bytes())
         self.env = dict(os.environ, PATH=f"{self.tools}:{os.environ['PATH']}",
@@ -119,7 +119,7 @@ cp "$3/bin/amuled" "$4/result.qpkg"
             manifest = (output / "build-manifest.txt").read_text()
             self.assertIn("/mnt/HDA_ROOT/.config/aMuleTS212/storage-root", manifest)
             self.assertIn("/mnt/HDA_ROOT/.config/aMuleTS212-runtime", manifest)
-            self.assertIn("service 300s; QPKG start/stop 90s/330s", manifest)
+            self.assertIn("service 300s; QPKG start/stop 630s/330s", manifest)
             self.assertNotIn("/share/DatiCondivisi/lightMule", manifest)
 
     def test_changed_input_or_nas_library_stops_before_build(self):
@@ -164,7 +164,7 @@ cp "$3/bin/amuled" "$4/result.qpkg"
         for staged in ("qpkg.cfg", "amuled-ts212.sh", "setup-state.py",
                        "storage.py", "migrate-storage.py"):
             self.assertIn(staged, source)
-        self.assertIn('QPKG_TIMEOUT="90,330"', (ROOT / "packaging/ts212/qpkg/qpkg.cfg").read_text())
+        self.assertIn('QPKG_TIMEOUT="630,330"', (ROOT / "packaging/ts212/qpkg/qpkg.cfg").read_text())
         self.assertNotIn("storage-root", source)
 
     def test_build_entry_packages_revised_helpers_without_a_host_pointer(self):
@@ -202,7 +202,7 @@ for file in amuled-ts212.sh setup-state.py storage.py migrate-storage.py; do
     cmp "$project/shared/$file" "$EXPECTED_QPKG/$file"
 done
 cmp "$project/qpkg.cfg" "$EXPECTED_QPKG/qpkg.cfg"
-grep -q 'QPKG_TIMEOUT="90,330"' "$project/qpkg.cfg"
+grep -q 'QPKG_TIMEOUT="630,330"' "$project/qpkg.cfg"
 [ ! -e "$project/shared/storage-root" ]
 mkdir -p "$output"
 cp "$project/shared/storage.py" "$output/staged-storage.py"
